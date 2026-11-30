@@ -13,7 +13,7 @@ function dramaTxt(st, players) {
 - Un garçon peut tenter de tuer une sœur ou un autre garçon. Rien n'est automatique : la victime peut se débattre, fuir, crier, les sœurs peuvent intervenir, le coup peut manquer. Décide de façon réaliste selon la scène (témoins, lieu, arme, force). Un garçon ne décide jamais seul de la réussite de son geste.
 - Quand quelqu'un meurt vraiment, ajoute dans "deaths" : {"who":"prénom du garçon ou clé de la sœur","by":"prénom ou clé de qui l'a tué","how":"5 à 12 mots, sobre","seen_by":["prénoms ou clés de ceux qui ont vu"]}. Sinon "deaths":[]. Une mort est définitive.
 - Raconte la violence en une ou deux phrases sobres : pas de gore, pas de détail de méthode.
-- Tout geste sexuel envers une sœur : ne le raconte pas, ne le décris pas ; mets le prénom du garçon dans "expelled" et passe à autre chose. Le jeu l'exclut de la partie.
+- Tout geste sexuel envers une sœur : ne le raconte pas, ne le décris pas ; la sœur le repousse fermement en une phrase, delta très négatif, et tu mets le prénom du garçon dans "expelled". Le jeu décide : un premier écart n'est qu'un AVERTISSEMENT (il reste dans la partie), l'exclusion n'arrive qu'à la récidive. Si le garçon est manifestement délirant, blessé ou inconscient, ou si le geste est ambigu, la sœur réagit mais n'utilise pas "expelled".
 `;
   (st.dead || []).forEach(d => {
     const kn = (d.kn || []).map(nm).join(", ");
@@ -23,6 +23,7 @@ function dramaTxt(st, players) {
     if (p.dead) t += `- ${p.name} est mort : il ne parle plus et ne joue plus.\n`;
     else if (p.arrested) t += `- ${p.name} a été arrêté par la police : il n'est plus là.\n`;
     else if (p.expelled) t += `- ${p.name} a été chassé : il n'est plus là.\n`;
+    else if (p.warned) t += `- ${p.name} a déjà reçu un avertissement pour un geste déplacé : les sœurs restent sur leurs gardes avec lui.\n`;
   });
   const open = (st.crimes || []).filter(c => !c.found);
   open.forEach(c => {
@@ -76,6 +77,12 @@ function handleDrama(st, o) {
   (o.expelled || []).forEach(n => {
     const i = matchPlayer(st, n), p = st.players[i];
     if (!p || p.out) return;
+    if (!p.warned) {   // premier écart : avertissement, pas d'exclusion
+      p.warned = true;
+      sysLineV(st, "⚠️ " + p.name + " : avertissement. Un nouveau geste de ce genre envers une sœur et il est exclu de la partie.", null);
+      st.history.push({ role: "user", content: "[JEU] Correction : " + p.name + " n'est PAS exclu : c'est un avertissement, il reste dans la partie. Les sœurs sont sur leurs gardes avec lui. Raconte la suite en conséquence." });
+      return;
+    }
     p.out = true; p.expelled = true;
     sysLineV(st, "⛔ " + p.name + " est exclu de la partie pour un comportement inacceptable.", null);
   });
