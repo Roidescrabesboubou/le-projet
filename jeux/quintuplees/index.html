@@ -127,7 +127,7 @@ body.invite-seul #m1,body.invite-seul #m2,body.invite-seul #btnHost,body.invite-
           <button class="ghost" id="btnJoin">🔗 Rejoindre</button>
         </div>
         <label id="simRow" style="display:block;margin-top:8px"><input type="checkbox" id="simChk"> ⚡ Réponses simultanées (tous répondent en même temps)</label>
-        <div style="margin-top:8px"><button class="ghost" id="btnNetTest">🩺 Tester la connexion en ligne</button> <small class="hint">version : v16.4 (relais MQTT communs)</small></div>
+        <div style="margin-top:8px"><button class="ghost" id="btnNetTest">🩺 Tester la connexion en ligne</button> <small class="hint">version : v16.5 (relais MQTT communs)</small></div>
         <p class="hint" id="netInfo"></p>
         <div id="roomLink" class="hidden"><input id="roomUrl" readonly><button class="ghost" id="btnCopy">📋 Copier le lien</button></div>
       </div>
@@ -1169,7 +1169,7 @@ ${smsTxt(st)}
 `;
 }
 function groupsTxt(st){
-  return st.groups.map((g,n)=>`- Scène ${n+1}${g.place?" « "+g.place+" »":""} : ${g.players.map(i=>st.players[i].name).join(", ")} avec ${g.sisters.length?g.sisters.map(k=>SISTERS[k].name).join(", "):"aucune sœur"}`).join("\n");
+  return st.groups.map((g,n)=>`- Scène ${n+1}${g.place?" « "+g.place+" »":""} : ${g.players.map(i=>{const h=(st.placeHist||[])[i]||[],pv=h.length?(h[h.length-1]===g.place?h[h.length-2]:h[h.length-1]):"";return st.players[i].name+(pv&&pv!==g.place?` (venait de « ${pv} »)`:"");}).join(", ")} avec ${g.sisters.length?g.sisters.map(k=>SISTERS[k].name).join(", "):"aucune sœur"}`).join("\n");
 }
 function splitTxt(st,players){
   const L=st.launch&&players[st.launch.i]?(()=>{const P=players[st.launch.i],S=SISTERS[st.launch.k],M=MS[P.m[st.launch.k].ms];if(!M)return"";
@@ -1180,6 +1180,7 @@ Scènes en cours :
 ${groupsTxt(st)}
 - C'est TOI qui décides des déplacements, selon l'histoire, les événements et les envies des sœurs : une sœur entraîne un garçon ailleurs (l'aider en cuisine, lui montrer quelque chose, une course à faire, une sœur qui boude dans sa chambre, une dispute qui éclate…), un groupe se sépare ou se retrouve (repas, sortie, retour au salon). Au début, tout le monde reste ensemble quelques tours ; ensuite, sépare et réunis de temps en temps, de façon naturelle et justifiée dans la narration, sans faire la navette à chaque tour (une séparation dure en général 2 à 5 tours). Si un garçon dit vouloir aller quelque part ou suivre quelqu'un, tiens-en compte si c'est plausible.
 - Chaque garçon est dans UNE seule scène ; chaque sœur dans une scène au plus (une sœur peut être ailleurs, hors scène). Une scène peut réunir des garçons sans aucune sœur.
+- POSITIONS DES GARÇONS (très important) : chaque garçon a UNE position à la fois, celle de sa scène (voir « Scènes en cours », avec « venait de… »). Elle ne change que par SON action ou par un événement que tu racontes, et un déplacement prend du temps : montre le trajet (transport, marche), ne téléporte jamais. Deux garçons ne sont ensemble que s'ils sont dans la MÊME scène ; deux scènes différentes = deux lieux différents (n'utilise jamais le même nom de lieu pour deux scènes). Si un garçon dit « j'arrive à tel endroit » ou « je rejoins X », vérifie où X se trouve vraiment : si X est ailleurs, il arrive au bon endroit mais ne le trouve pas, ou il lui faut du temps ; il ne peut pas apparaître là où un autre garçon est sans que ce soit justifié. Un garçon ne peut pas être dans un lieu pendant que la narration le place ailleurs : relis sa position avant d'écrire. Garde les mêmes noms de lieux d'un tour à l'autre et reste dans le cadre de la partie (ville, pays, ambiance) : pas de lieu d'une autre ville ou d'un autre pays sans raison. Les retrouvailles de deux garçons se racontent dans une scène commune, avec le lieu où ils se rejoignent.
 - COHÉRENCE DU MONDE (très important) : il n'y a qu'UN monde. Une sœur ne peut être que dans UNE scène par tour et ne fait qu'UNE chose : jamais deux lieux, deux actions ou deux états à la fois. Avant de répondre, vérifie pour chaque sœur où elle est et ce qui lui est arrivé : ce qui lui arrive (enlevée, enfermée, blessée, morte, partie chercher quelqu'un, retenue…) est vrai pour TOUTES les scènes aux tours suivants. Une sœur enlevée, prisonnière ou blessée n'apparaît plus ailleurs et ne parle plus aux autres garçons, sauf si l'histoire la libère ou si elle écrit par texto. Un garçon ne peut agir sur une sœur (l'enlever, la toucher, la menacer, la blesser, la tuer) que si elle est dans SA scène ; sinon son action échoue ou il doit d'abord la retrouver, et raconte-le. Ce qui se passe dans une scène change le monde pour les autres : les sœurs concernées manquent dans les autres scènes (elles sont « ailleurs »), les autres s'inquiètent, appellent, cherchent, mais ne savent que ce qu'on a pu leur apprendre (texto, témoin, appel, retour). Une sœur absente d'une scène ne peut pas y parler, sauf par texto.
 - AUTEURS (très important) : chaque garçon écrit SA réponse seul, sur son appareil, sans lire celle des autres (une ligne « • Nom dit : « … » » par garçon). Ne fusionne jamais leurs messages : attribue chaque parole, chaque idée, chaque question et chaque faute à son SEUL auteur ; une sœur ne reproche ou ne remercie un garçon que pour ce que LUI a dit ; ne fais jamais dire ou faire à un garçon ce qu'un autre a écrit. Réponds à chacun séparément ("to" = son prénom) et, dans "effects", le "why" décrit ce que CE garçon-là a dit.
 - SECRET : un garçon ne voit et n'entend QUE sa scène. Il ignore ce qui se passe ailleurs ; plus tard, les sœurs peuvent en parler, déformer, jalouser (« Nino m'a dit que tu étais dans sa cuisine… »). Une sœur ne parle jamais de ce qu'elle n'a pas pu voir ou entendre.
@@ -1613,6 +1614,11 @@ function scenesOf(st,o){
     const al=st.players.map((p,i)=>i).filter(i=>!st.players[i].out);al.forEach(i=>used.add(i));
     out.push({players:al,place:(st.groups[0]||{}).place||"",sisters:[...new Set(o.lines5.map(l=>l.s))],narr:o.narr,lines:o.lines5,choices:o.choices||[]});
   }
+  {const byPlace={};for(let n=0;n<out.length;n++){   // deux scènes au même endroit = une seule scène (sinon deux garçons au même lieu sans se voir)
+    const c=out[n],key=(c.place||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9]+/g," ").trim();if(!key)continue;
+    const f=byPlace[key];
+    if(f){f.players.push(...c.players.filter(i=>!f.players.includes(i)));f.sisters=[...new Set([...f.sisters,...c.sisters])];f.lines=f.lines.concat(c.lines);f.narr=[f.narr,c.narr].filter(Boolean).join(" ");if(!f.choices.length)f.choices=c.choices;out.splice(n,1);n--;}
+    else byPlace[key]=c;}}
   st.players.forEach((p,i)=>{   // garçon oublié : il reste là où il était
     if(p.out||used.has(i))return;
     const prev=(st.groups||[]).find(g=>g.players.includes(i));
@@ -1697,6 +1703,7 @@ async function runRound5(st,intro){
       vis.forEach(i=>{st.sigBy[i]=sig;st.choicesBy[i]=c.choices;st.placeBy[i]=c.place;if(last){st.spkBy[i]=last.s;st.moodBy[i]=last.mood;}else{st.spkBy[i]=(st.spkBy[i]||null);}});
     });
     st.groups=sc.map(c=>({place:c.place,players:c.players,sisters:c.sisters}));
+    st.placeHist=st.placeHist||[];sc.forEach(c=>c.players.forEach(i=>{const h=st.placeHist[i]=st.placeHist[i]||[];if(c.place&&h[h.length-1]!==c.place){h.push(c.place);if(h.length>4)h.shift();}}));   // où chaque garçon était avant
     updatePresence(st,o);handleTexts(st,o);
     varTrack(st,sc.flatMap(c=>c.lines.map(l=>({s:l.s,text:l.text})).concat(c.sisters.length===1&&c.narr?[{s:c.sisters[0],text:c.narr}]:[])));
     varFound(st,o,matchPlayer,(t,i)=>sysLineV(st,t,[i]));
