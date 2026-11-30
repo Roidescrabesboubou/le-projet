@@ -127,7 +127,7 @@ body.invite-seul #m1,body.invite-seul #m2,body.invite-seul #btnHost,body.invite-
           <button class="ghost" id="btnJoin">🔗 Rejoindre</button>
         </div>
         <label id="simRow" style="display:block;margin-top:8px"><input type="checkbox" id="simChk"> ⚡ Réponses simultanées (tous répondent en même temps)</label>
-        <div style="margin-top:8px"><button class="ghost" id="btnNetTest">🩺 Tester la connexion en ligne</button> <small class="hint">version : v16.3 (relais MQTT communs)</small></div>
+        <div style="margin-top:8px"><button class="ghost" id="btnNetTest">🩺 Tester la connexion en ligne</button> <small class="hint">version : v16.4 (relais MQTT communs)</small></div>
         <p class="hint" id="netInfo"></p>
         <div id="roomLink" class="hidden"><input id="roomUrl" readonly><button class="ghost" id="btnCopy">📋 Copier le lien</button></div>
       </div>
@@ -1180,6 +1180,7 @@ Scènes en cours :
 ${groupsTxt(st)}
 - C'est TOI qui décides des déplacements, selon l'histoire, les événements et les envies des sœurs : une sœur entraîne un garçon ailleurs (l'aider en cuisine, lui montrer quelque chose, une course à faire, une sœur qui boude dans sa chambre, une dispute qui éclate…), un groupe se sépare ou se retrouve (repas, sortie, retour au salon). Au début, tout le monde reste ensemble quelques tours ; ensuite, sépare et réunis de temps en temps, de façon naturelle et justifiée dans la narration, sans faire la navette à chaque tour (une séparation dure en général 2 à 5 tours). Si un garçon dit vouloir aller quelque part ou suivre quelqu'un, tiens-en compte si c'est plausible.
 - Chaque garçon est dans UNE seule scène ; chaque sœur dans une scène au plus (une sœur peut être ailleurs, hors scène). Une scène peut réunir des garçons sans aucune sœur.
+- COHÉRENCE DU MONDE (très important) : il n'y a qu'UN monde. Une sœur ne peut être que dans UNE scène par tour et ne fait qu'UNE chose : jamais deux lieux, deux actions ou deux états à la fois. Avant de répondre, vérifie pour chaque sœur où elle est et ce qui lui est arrivé : ce qui lui arrive (enlevée, enfermée, blessée, morte, partie chercher quelqu'un, retenue…) est vrai pour TOUTES les scènes aux tours suivants. Une sœur enlevée, prisonnière ou blessée n'apparaît plus ailleurs et ne parle plus aux autres garçons, sauf si l'histoire la libère ou si elle écrit par texto. Un garçon ne peut agir sur une sœur (l'enlever, la toucher, la menacer, la blesser, la tuer) que si elle est dans SA scène ; sinon son action échoue ou il doit d'abord la retrouver, et raconte-le. Ce qui se passe dans une scène change le monde pour les autres : les sœurs concernées manquent dans les autres scènes (elles sont « ailleurs »), les autres s'inquiètent, appellent, cherchent, mais ne savent que ce qu'on a pu leur apprendre (texto, témoin, appel, retour). Une sœur absente d'une scène ne peut pas y parler, sauf par texto.
 - AUTEURS (très important) : chaque garçon écrit SA réponse seul, sur son appareil, sans lire celle des autres (une ligne « • Nom dit : « … » » par garçon). Ne fusionne jamais leurs messages : attribue chaque parole, chaque idée, chaque question et chaque faute à son SEUL auteur ; une sœur ne reproche ou ne remercie un garçon que pour ce que LUI a dit ; ne fais jamais dire ou faire à un garçon ce qu'un autre a écrit. Réponds à chacun séparément ("to" = son prénom) et, dans "effects", le "why" décrit ce que CE garçon-là a dit.
 - SECRET : un garçon ne voit et n'entend QUE sa scène. Il ignore ce qui se passe ailleurs ; plus tard, les sœurs peuvent en parler, déformer, jalouser (« Nino m'a dit que tu étais dans sa cuisine… »). Une sœur ne parle jamais de ce qu'elle n'a pas pu voir ou entendre.
 - Quand des groupes se retrouvent, raconte-le dans la narration de la scène commune. Un ÉVÉNEMENT imprévu se produit dans une scène précise (dans sa narration) ou concerne tout le monde ; il peut provoquer une séparation ou des retrouvailles.
@@ -1604,7 +1605,7 @@ function scenesOf(st,o){
     if(!c||typeof c!=="object")return;
     const pl=(Array.isArray(c.players)?c.players:[c.players]).map(n=>matchPlayer(st,n)).filter(i=>i>=0&&!used.has(i)&&!st.players[i].out);
     if(!pl.length)return;pl.forEach(i=>used.add(i));
-    const lines=parseLines(c.lines)||[];
+    const lines=(parseLines(c.lines)||[]).filter(l=>l.sms||!usedS.has(l.s));   // une sœur ne vit qu'une scène par tour : on garde la première
     const sis=[...new Set([...(Array.isArray(c.sisters)?c.sisters.map(sisKey):[]),...lines.filter(l=>!l.sms).map(l=>l.s)])].filter(k=>k&&!usedS.has(k));sis.forEach(k=>usedS.add(k));
     out.push({players:pl,place:String(c.place||"").replace(/\s+/g," ").trim().slice(0,50),sisters:sis,narr:String(c.narration||"").replace(/\*/g,"").trim().slice(0,600),lines,choices:parseChoices(c.choices)});
   });

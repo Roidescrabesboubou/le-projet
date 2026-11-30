@@ -28,10 +28,10 @@ function dramaTxt(st, players) {
   const open = (st.crimes || []).filter(c => !c.found);
   open.forEach(c => {
     t += `CRIME CACHÉ (secret : seul ${nm(c.i)} sait) : ${nm(c.i)} a tué ${c.vn}. Le corps : ${c.body || "là où la victime est tombée"}. Soupçons : ${c.susp}/100.
-- ${nm(c.i)} peut cacher le corps, effacer les traces, mentir, se faire un alibi. Juge de façon réaliste : un plan bâclé, une trace oubliée, un témoin, un mensonge qui ne tient pas, un comportement étrange font monter les soupçons ; un plan soigneux et discret les fait à peine bouger. Les sœurs remarquent l'absence ; Itsuki et Nino enquêtent ; la police peut finir par venir.
+- ${nm(c.i)} peut cacher le corps, effacer les traces, mentir, se faire un alibi. Juge de façon réaliste. RÈGLE D'OR : les soupçons ne montent QUE quand un NOUVEL indice concret apparaît CE tour (un témoin, une trace oubliée, un mensonge contredit, un objet retrouvé, une sœur qui enquête et trouve quelque chose). Sans nouvel indice, "suspicion_delta" est 0 (ou négatif si le garçon s'est montré discret et a effacé des traces) : le temps qui passe, un trajet, l'attente, le fait d'avoir déjà commis le crime ne sont PAS des indices. Un corps bien caché (enterré, loin, soigneusement) ne se retrouve pas par hasard : il n'est découvert que si quelqu'un a une vraie raison de chercher à cet endroit précis. Les sœurs remarquent l'absence ; Itsuki et Nino enquêtent, mais ça prend plusieurs tours.
 `;
   });
-  if (open.length) t += `- À chaque réponse, pour chaque crime caché, ajoute dans "crimes" : {"victim":"clé de la sœur ou prénom","suspicion_delta":n (de -5 à +40),"body":"où est le corps maintenant, 3 à 8 mots","found":false}. "found":true quand le crime est découvert (corps trouvé, preuve claire, aveu) : raconte la découverte, sobrement.
+  if (open.length) t += `- À chaque réponse, pour chaque crime caché, ajoute dans "crimes" : {"victim":"clé de la sœur ou prénom","clue":"le nouvel indice concret de CE tour, ou \"\" s'il n'y en a aucun","suspicion_delta":n (de -5 à +40 ; 0 si "clue" est vide),"body":"où est le corps maintenant, 3 à 8 mots","found":false}. "found":true seulement si "clue" décrit une vraie découverte (corps trouvé, preuve claire, témoin, aveu) : raconte la découverte, sobrement. Les soupçons seuls n'entraînent jamais d'arrestation.
 `;
   return t;
 }
@@ -129,10 +129,12 @@ function handleDrama(st, o) {
     const vk = sisKey(x.victim), vp = vk ? -1 : matchPlayer(st, x.victim);
     const c = open.find(c => (vk && c.k === vk) || (vp >= 0 && c.pv === vp)) || (open.length === 1 ? open[0] : null);
     if (!c || c.found) return;
-    const dv = Math.max(-5, Math.min(40, parseInt(x.suspicion_delta) || 0)), before = c.susp;
-    c.susp = Math.max(0, Math.min(100, c.susp + dv));
+    const clue = String(x.clue || "").trim().length > 3;   // pas de nouvel indice : les soupçons ne montent pas
+    let dv = Math.max(-5, Math.min(40, parseInt(x.suspicion_delta) || 0)); if (!clue && dv > 0) dv = 0;
+    const before = c.susp;
+    c.susp = Math.max(0, Math.min(90, c.susp + dv));   // 90 max : seule une vraie découverte mène à l'arrestation
     if (x.body) c.body = String(x.body).replace(/\s+/g, " ").trim().slice(0, 60);
-    if (x.found === true || c.susp >= 100) dramaCaught(st, c, x.found === true ? "" : "trop de soupçons");
+    if (x.found === true && clue) dramaCaught(st, c, String(x.clue).trim().slice(0, 80));
     else if (c.susp !== before) sysLineV(st, "🕵️ Soupçons sur la disparition de " + c.vn + " : " + c.susp + "/100" + (dv > 0 ? " (+" + dv + ")" : " (" + dv + ")") + (c.body ? " · corps : " + c.body : ""), st.split ? [c.i] : null);
   });
   // plus d'étape, de duel ni de scène avec un mort
