@@ -148,3 +148,19 @@ function handleDrama(st, o) {
 }
 /* Tag affiché à côté d'un garçon sorti du jeu */
 const outTag = p => p.dead ? " ☠️ mort" : p.arrested ? " 🚔 arrêté" : p.expelled ? " ⛔ exclu" : " 💔 éliminé";
+
+/* Phrase secrète : « j'ai plus parlé que Mélenchon ». Pile ou face décidé par le jeu (pas par l'IA) :
+   le joueur perd 10 points avec toutes les sœurs, ou en gagne 1 avec toutes. */
+const SECRET_RE = /j\W*ai\s+plus\s+parl[ée]e?r?\s+que\s+m[ée]l[ae]nch?on/i;
+function secretPhrase(st, i, text) {
+  const p = st && st.players && st.players[i];
+  if (!p || p.out || !text || !SECRET_RE.test(String(text).normalize("NFC"))) return;
+  const win = Math.random() < 0.5, d = win ? 1 : -10;
+  Object.keys(SISTERS).forEach(k => {
+    if (isTaken(st, k) || isDead(st, k) || p.h[k] == null) return;
+    p.h[k] = Math.max(0, Math.min(100, p.h[k] + d));
+  });
+  p.aff = affMax(st, p);
+  sysLineV(st, win ? "🎲 La phrase secrète de " + p.name + " charme toutes les sœurs : +1 ❤ avec chacune."
+                   : "🎲 La phrase secrète de " + p.name + " tombe très mal : -10 ❤ avec toutes les sœurs.", null);
+}

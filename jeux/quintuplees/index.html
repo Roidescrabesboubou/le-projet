@@ -127,7 +127,7 @@ body.invite-seul #m1,body.invite-seul #m2,body.invite-seul #btnHost,body.invite-
           <button class="ghost" id="btnJoin">🔗 Rejoindre</button>
         </div>
         <label id="simRow" style="display:block;margin-top:8px"><input type="checkbox" id="simChk"> ⚡ Réponses simultanées (tous répondent en même temps)</label>
-        <div style="margin-top:8px"><button class="ghost" id="btnNetTest">🩺 Tester la connexion en ligne</button> <small class="hint">version : v16.2 (relais MQTT communs)</small></div>
+        <div style="margin-top:8px"><button class="ghost" id="btnNetTest">🩺 Tester la connexion en ligne</button> <small class="hint">version : v16.3 (relais MQTT communs)</small></div>
         <p class="hint" id="netInfo"></p>
         <div id="roomLink" class="hidden"><input id="roomUrl" readonly><button class="ghost" id="btnCopy">📋 Copier le lien</button></div>
       </div>
@@ -1635,6 +1635,7 @@ async function runRound5(st,intro){
     msg="[Réponses simultanées — chaque garçon a écrit SA réponse seul, sans lire celle des autres : ne mélange jamais leurs paroles]\n"+parts.join("\n");
     st.players.forEach((p,i)=>{if(/^📱/.test(st.pending[i]||"")){stat(p,"",0);p.stats.sms++;}});
     msg+=takeSms(st);
+    st.players.forEach((p,i)=>secretPhrase(st,i,st.pending[i]));
     const rum=st.players.map((p,i)=>st.ghostMsg[i]?p.name+" : « "+st.ghostMsg[i]+" »":"").filter(Boolean);
     if(rum.length)msg+="\n[Rumeurs glissées par des garçons éliminés, devenus de simples amis de la famille, absents des scènes : "+rum.join(" | ")+"] Fais arriver chaque rumeur aux oreilles d'une sœur concernée (par un texto anonyme, un mot, une conversation surprise…), sans forcément dire d'où elle vient, et fais-la réagir. Une rumeur anonyme n'est PAS une preuve : la sœur doute (surtout si elle arrive juste après le renvoi d'un garçon menaçant), et la cible perd au plus 3.";
     st.ghostMsg=st.players.map(()=>"");st.ghostCd=(st.ghostCd||[]).map(c=>Math.max(0,c-1));
@@ -1834,6 +1835,7 @@ async function runRound(st){
    st.flat=(ts.length&&ts.every(t=>t.length<15&&!isCh(t)))?(st.flat||0)+1:0;
    st.devel=ts.some(t=>t.length>=40&&!isCh(t));
    if(st.flat>=2){st.unblock=true;st.flat=0;}}
+  st.players.forEach((p,i)=>secretPhrase(st,i,st.pending[i]));
   rollEvent(st);pickForm(st);
   broadcast(true);
   const wait=addMsg("sys","…");
@@ -2211,6 +2213,7 @@ async function turn(userText,hidden,kind){
     const cls=pcls(st.cur);
     addMsg(cls,label);st.lines.push({cls,text:label});
     if(st.cinq&&/^📱/.test(userText))stat(pl,"",0),pl.stats.sms++;
+    if(st.cinq)secretPhrase(st,st.cur,userText);
     sent=(multi?`[${pl.name} parle] ${userText}`:userText)+context(st,userText,st.cur)+(multi?`\n(Garçon qui aura la parole ensuite : ${st.players[nextAlive(st)].name})`:"");
     st.silent=0;st.passRow=0;st.passNote=[];
     if(st.duel&&st.duel.open&&st.duel.pl.includes(st.cur)&&!(st.cur in st.duel.ans)){st.duel.ans[st.cur]=userText;sent+="\n(⚔️ C'est sa réponse à la question décisive du duel.)";}
