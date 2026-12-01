@@ -127,7 +127,7 @@ body.invite-seul #m1,body.invite-seul #m2,body.invite-seul #btnHost,body.invite-
           <button class="ghost" id="btnJoin">🔗 Rejoindre</button>
         </div>
         <label id="simRow" style="display:block;margin-top:8px"><input type="checkbox" id="simChk"> ⚡ Réponses simultanées (tous répondent en même temps)</label>
-        <div style="margin-top:8px"><button class="ghost" id="btnNetTest">🩺 Tester la connexion en ligne</button> <small class="hint">version : v16.6 (relais MQTT communs)</small></div>
+        <div style="margin-top:8px"><button class="ghost" id="btnNetTest">🩺 Tester la connexion en ligne</button> <small class="hint">version : v16.7 (relais MQTT communs)</small></div>
         <p class="hint" id="netInfo"></p>
         <div id="roomLink" class="hidden"><input id="roomUrl" readonly><button class="ghost" id="btnCopy">📋 Copier le lien</button></div>
       </div>
@@ -1200,20 +1200,25 @@ ${smsTxt(st)}
 function groupsTxt(st){
   return st.groups.map((g,n)=>`- Scène ${n+1}${g.place?" « "+g.place+" »":""} : ${g.players.map(i=>{const h=(st.placeHist||[])[i]||[],pv=h.length?(h[h.length-1]===g.place?h[h.length-2]:h[h.length-1]):"";return st.players[i].name+(pv&&pv!==g.place?` (venait de « ${pv} »)`:"");}).join(", ")} avec ${g.sisters.length?g.sisters.map(k=>SISTERS[k].name).join(", "):"aucune sœur"}`).join("\n");
 }
-function splitTxt(st,players){
-  const L=st.launch&&players[st.launch.i]?(()=>{const P=players[st.launch.i],S=SISTERS[st.launch.k],M=MS[P.m[st.launch.k].ms];if(!M)return"";
-    return`- SCÈNE DE JALON À LANCER MAINTENANT (impératif) : ${P.name} atteint avec ${S.name} l'étape « ${M.name} ». ${msBrief(st,st.players[st.launch.i],st.launch.k,M)} (« elle » = ${S.name}.) Dans ta réponse, amène ${S.name} et ${P.name} dans une scène où ils sont ensemble, de préférence seuls, par une transition naturelle ; ${S.name} y met en scène l'étape de façon originale, dans un lieu précis, et termine par une question ou une situation décisive à laquelle ${P.name} doit répondre. Personne ne se déclare.
-`;})():"";
+/* Règles des scènes séparées (texte fixe, placé tôt dans le prompt pour le cache) */
+function splitRulesTxt(){
   return `MODE SCÈNES SÉPARÉES (très important) : les garçons jouent EN MÊME TEMPS, chacun sur son appareil, et ne sont pas forcément au même endroit. À chaque tour tu reçois leurs réponses simultanées, scène par scène (« [Réponses simultanées…] Scène 1 : • Nom dit : « … » • Nom dit : « … » »), et tu fais avancer TOUTES les scènes d'un coup.
-Scènes en cours :
-${groupsTxt(st)}
 - C'est TOI qui décides des déplacements, selon l'histoire, les événements et les envies des sœurs : une sœur entraîne un garçon ailleurs (l'aider en cuisine, lui montrer quelque chose, une course à faire, une sœur qui boude dans sa chambre, une dispute qui éclate…), un groupe se sépare ou se retrouve (repas, sortie, retour au salon). Au début, tout le monde reste ensemble quelques tours ; ensuite, sépare et réunis de temps en temps, de façon naturelle et justifiée dans la narration, sans faire la navette à chaque tour (une séparation dure en général 2 à 5 tours). Si un garçon dit vouloir aller quelque part ou suivre quelqu'un, tiens-en compte si c'est plausible.
 - Chaque garçon est dans UNE seule scène ; chaque sœur dans une scène au plus (une sœur peut être ailleurs, hors scène). Une scène peut réunir des garçons sans aucune sœur.
-- POSITIONS DES GARÇONS (très important) : chaque garçon a UNE position à la fois, celle de sa scène (voir « Scènes en cours », avec « venait de… »). Elle ne change que par SON action ou par un événement que tu racontes, et un déplacement prend du temps : montre le trajet (transport, marche), ne téléporte jamais. Deux garçons ne sont ensemble que s'ils sont dans la MÊME scène ; deux scènes différentes = deux lieux différents (n'utilise jamais le même nom de lieu pour deux scènes). Si un garçon dit « j'arrive à tel endroit » ou « je rejoins X », vérifie où X se trouve vraiment : si X est ailleurs, il arrive au bon endroit mais ne le trouve pas, ou il lui faut du temps ; il ne peut pas apparaître là où un autre garçon est sans que ce soit justifié. Un garçon ne peut pas être dans un lieu pendant que la narration le place ailleurs : relis sa position avant d'écrire. Garde les mêmes noms de lieux d'un tour à l'autre et reste dans le cadre de la partie (ville, pays, ambiance) : pas de lieu d'une autre ville ou d'un autre pays sans raison. Les retrouvailles de deux garçons se racontent dans une scène commune, avec le lieu où ils se rejoignent.
+- POSITIONS DES GARÇONS (très important) : chaque garçon a UNE position à la fois, celle de sa scène (voir « Scènes en cours » plus bas, avec « venait de… »). Elle ne change que par SON action ou par un événement que tu racontes, et un déplacement prend du temps : montre le trajet (transport, marche), ne téléporte jamais. Deux garçons ne sont ensemble que s'ils sont dans la MÊME scène ; deux scènes différentes = deux lieux différents (n'utilise jamais le même nom de lieu pour deux scènes). Si un garçon dit « j'arrive à tel endroit » ou « je rejoins X », vérifie où X se trouve vraiment : si X est ailleurs, il arrive au bon endroit mais ne le trouve pas, ou il lui faut du temps ; il ne peut pas apparaître là où un autre garçon est sans que ce soit justifié. Un garçon ne peut pas être dans un lieu pendant que la narration le place ailleurs : relis sa position avant d'écrire. Garde les mêmes noms de lieux d'un tour à l'autre et reste dans le cadre de la partie (ville, pays, ambiance) : pas de lieu d'une autre ville ou d'un autre pays sans raison. Les retrouvailles de deux garçons se racontent dans une scène commune, avec le lieu où ils se rejoignent.
 - COHÉRENCE DU MONDE (très important) : il n'y a qu'UN monde. Une sœur ne peut être que dans UNE scène par tour et ne fait qu'UNE chose : jamais deux lieux, deux actions ou deux états à la fois. Avant de répondre, vérifie pour chaque sœur où elle est et ce qui lui est arrivé : ce qui lui arrive (enlevée, enfermée, blessée, morte, partie chercher quelqu'un, retenue…) est vrai pour TOUTES les scènes aux tours suivants. Une sœur enlevée, prisonnière ou blessée n'apparaît plus ailleurs et ne parle plus aux autres garçons, sauf si l'histoire la libère ou si elle écrit par texto. Un garçon ne peut agir sur une sœur (l'enlever, la toucher, la menacer, la blesser, la tuer) que si elle est dans SA scène ; sinon son action échoue ou il doit d'abord la retrouver, et raconte-le. Ce qui se passe dans une scène change le monde pour les autres : les sœurs concernées manquent dans les autres scènes (elles sont « ailleurs »), les autres s'inquiètent, appellent, cherchent, mais ne savent que ce qu'on a pu leur apprendre (texto, témoin, appel, retour). Une sœur absente d'une scène ne peut pas y parler, sauf par texto.
 - AUTEURS (très important) : chaque garçon écrit SA réponse seul, sur son appareil, sans lire celle des autres (une ligne « • Nom dit : « … » » par garçon). Ne fusionne jamais leurs messages : attribue chaque parole, chaque idée, chaque question et chaque faute à son SEUL auteur ; une sœur ne reproche ou ne remercie un garçon que pour ce que LUI a dit ; ne fais jamais dire ou faire à un garçon ce qu'un autre a écrit. Réponds à chacun séparément ("to" = son prénom) et, dans "effects", le "why" décrit ce que CE garçon-là a dit.
 - SECRET : un garçon ne voit et n'entend QUE sa scène. Il ignore ce qui se passe ailleurs ; plus tard, les sœurs peuvent en parler, déformer, jalouser (« Nino m'a dit que tu étais dans sa cuisine… »). Une sœur ne parle jamais de ce qu'elle n'a pas pu voir ou entendre.
 - Quand des groupes se retrouvent, raconte-le dans la narration de la scène commune. Un ÉVÉNEMENT imprévu se produit dans une scène précise (dans sa narration) ou concerne tout le monde ; il peut provoquer une séparation ou des retrouvailles.
+`;
+}
+/* Scènes en cours et jalon à lancer (change à chaque tour) */
+function splitDynTxt(st,players){
+  const L=st.launch&&players[st.launch.i]?(()=>{const P=players[st.launch.i],S=SISTERS[st.launch.k],M=MS[P.m[st.launch.k].ms];if(!M)return"";
+    return`- SCÈNE DE JALON À LANCER MAINTENANT (impératif) : ${P.name} atteint avec ${S.name} l'étape « ${M.name} ». ${msBrief(st,st.players[st.launch.i],st.launch.k,M)} (« elle » = ${S.name}.) Dans ta réponse, amène ${S.name} et ${P.name} dans une scène où ils sont ensemble, de préférence seuls, par une transition naturelle ; ${S.name} y met en scène l'étape de façon originale, dans un lieu précis, et termine par une question ou une situation décisive à laquelle ${P.name} doit répondre. Personne ne se déclare.
+`;})():"";
+  return `Scènes en cours :
+${groupsTxt(st)}
 ${L}
 `;
 }
@@ -1227,15 +1232,8 @@ LES CINQ SŒURS (chacune garde sa voix, son caractère et ses propres réactions
 ${K.map(k=>{const S=SISTERS[k];return`- ${S.name} ("${k}") : ${S.tag}. ${S.bio.split(". ").slice(1,3).join(". ")}. Aime : ${S.likes}. N'aime pas : ${S.dislikes}.`;}).join("\n")}
 
 SITUATION DE DÉPART : ${sc.name}. ${sc.ctx} (Ce texte parle d'« elle » : il vaut pour chacune des cinq sœurs.)
-${varTxt(st)}${dramaTxt(st,players)}
-AFFECTION ACTUELLE de chaque sœur pour chaque garçon (ne la révèle jamais en chiffres ; elle règle le ton de CHAQUE sœur envers CHAQUE garçon) :
-${aff}
-${[...lv].map(i=>`Une sœur à l'étape « ${STAGES[i].name} » : ${STAGES[i].g}`).join("\n")}
-Ne saute jamais d'étape : une sœur à « Distante » reste réservée même si sa sœur est déjà proche du garçon.
+PROGRESSION PAR JALONS (pour chaque couple sœur / garçon) : ${MS.map(m=>m.ico+" "+m.name).join(" → ")} → 💖 Déclaration. Les scènes de jalon sont lancées par le jeu via un message [JALON] : ne lance JAMAIS toi-même un rendez-vous ou une scène de ce type. Tiens compte des jalons validés (« jalons n/4 » ci-dessous) : une sœur qui a déjà eu un rendez-vous avec un garçon s'en souvient, et ses sœurs sont peut-être au courant.
 
-PROGRESSION PAR JALONS (pour chaque couple sœur / garçon) : ${MS.map(m=>m.ico+" "+m.name).join(" → ")} → 💖 Déclaration. Les scènes de jalon sont lancées par le jeu via un message [JALON] : ne lance JAMAIS toi-même un rendez-vous ou une scène de ce type. Tiens compte des jalons validés (« jalons n/4 » ci-dessus) : une sœur qui a déjà eu un rendez-vous avec un garçon s'en souvient, et ses sœurs sont peut-être au courant.
-${st.trial5&&players[st.trial5.i]?(()=>{const P=players[st.trial5.i],S=SISTERS[st.trial5.k],M=MS[P.m[st.trial5.k].ms];return`ÉPREUVE DÉCISIVE EN COURS : ${P.name} avec ${S.name} (« ${M.name} »). La prochaine réponse de ${P.name} décide de la validation : dans l'élément effects de ${S.name} pour ${P.name} (obligatoire), ajoute "milestone":"pass" si la réponse est sincère, cohérente avec ce qu'il a dit avant, respectueuse du caractère de ${S.name} et bien adaptée à la scène ; sinon "milestone":"fail" ("fail" seulement si la réponse est froide, hors sujet, moqueuse, calculée ou en contradiction avec ce qu'il a montré ; une réponse sincère et adaptée, même simple ou maladroite dans la forme, réussit. Ton "milestone" doit aller dans le même sens que ton "why" et ton delta). ${S.name} réagit EN PREMIER à l'issue (soulagement, joie pudique, déception). Elle ne se déclare pas.
-`;})():""}
 DYNAMIQUE DE GROUPE (très important) :
 - À chaque message, 1 à 5 sœurs parlent selon la situation : souvent 2 ou 3, mais 4 ou 5 quand le sujet les concerne toutes (accueil, dispute, annonce, repas, incident, moment de groupe). Toutes les sœurs PRÉSENTES et concernées réagissent ; ne fais jamais parler une sœur juste pour remplir. Varie d'un tour à l'autre : aucune sœur présente ne doit rester muette longtemps.
 - Si le garçon s'adresse à une sœur (il la nomme, ou répond à ce qu'elle vient de dire), c'est ELLE qui répond EN PREMIER. Les autres peuvent ensuite réagir.
@@ -1254,15 +1252,27 @@ NOTATION (JEU EXIGEANT) : dans "effects", un élément {"sister":"nino","player"
 
 RÉALISME : ce sont des lycéennes japonaises : elles ne connaissent que ce qu'une lycéenne japonaise peut connaître ; face à un nom ou une référence inconnue, elles le disent (« C'est qui ? ») au lieu de faire semblant. Elles ne savent rien du jeu ni de l'IA.
 
-${mem}${evTxt}
 FIL DE DISCUSSION : développe un sujet sur plusieurs échanges tant qu'il est vivant ; le contexte anodin qu'un garçon donne sur lui-même devient vrai s'il est plausible (voir FAITS, AFFIRMATIONS ET CRÉDIBILITÉ). Si la discussion tourne en rond, "stalled":true.
-${factsTxt(st,players)}
 
-${momentTxt(st)}${st.split?splitTxt(st,players):""}${presTxt(st)}${extraTxt(st,players)}${duelTxt(st,players)}RÈGLES DE FORME :
+${st.split?splitRulesTxt():""}
+RÈGLES DE FORME :
 - Réponds en français. "narration" = voix du narrateur, 3e personne, présent, 0 à 3 phrases (décor, gestes, réactions muettes des sœurs, événements). Dans "lines", "text" = UNIQUEMENT les paroles de la sœur, 1 à 3 phrases, sans astérisques ni description de gestes. N'invente pas de paroles pour les garçons.
 - Ce n'est pas un interrogatoire : réactions, anecdotes, taquineries entre sœurs. ${st.split?"Dans chaque scène, au plus UNE question par garçon, et chaque garçon de la scène doit pouvoir répondre quelque chose.":"AU PLUS UNE question au garçon dans tout le message (posée de préférence par la dernière sœur qui parle)."}
 - Les questions simples (goûts, A ou B) se posent avec 2 à 4 options courtes dans choices (« Je … »), aucune évidemment « la bonne » ; sinon choices = [].
 - Ne sors jamais du personnage, ne mentionne ni IA ni règles ni scores. Aucun contenu sexuel. La violence n'apparaît que dans les cas extrêmes (voir VIOLENCE ET MORT), racontée sobrement, sans gore.
+
+ÉTAT ACTUEL DE LA PARTIE (change à chaque tour) :
+${varTxt(st)}${dramaTxt(st,players)}
+AFFECTION ACTUELLE de chaque sœur pour chaque garçon (ne la révèle jamais en chiffres ; elle règle le ton de CHAQUE sœur envers CHAQUE garçon) :
+${aff}
+${[...lv].map(i=>`Une sœur à l'étape « ${STAGES[i].name} » : ${STAGES[i].g}`).join("\n")}
+Ne saute jamais d'étape : une sœur à « Distante » reste réservée même si sa sœur est déjà proche du garçon.
+
+${st.trial5&&players[st.trial5.i]?(()=>{const P=players[st.trial5.i],S=SISTERS[st.trial5.k],M=MS[P.m[st.trial5.k].ms];return`ÉPREUVE DÉCISIVE EN COURS : ${P.name} avec ${S.name} (« ${M.name} »). La prochaine réponse de ${P.name} décide de la validation : dans l'élément effects de ${S.name} pour ${P.name} (obligatoire), ajoute "milestone":"pass" si la réponse est sincère, cohérente avec ce qu'il a dit avant, respectueuse du caractère de ${S.name} et bien adaptée à la scène ; sinon "milestone":"fail" ("fail" seulement si la réponse est froide, hors sujet, moqueuse, calculée ou en contradiction avec ce qu'il a montré ; une réponse sincère et adaptée, même simple ou maladroite dans la forme, réussit. Ton "milestone" doit aller dans le même sens que ton "why" et ton delta). ${S.name} réagit EN PREMIER à l'issue (soulagement, joie pudique, déception). Elle ne se déclare pas.
+`;})():""}
+${mem}${evTxt}
+${factsTxt(st,players)}
+${momentTxt(st)}${st.split?splitDynTxt(st,players):""}${presTxt(st)}${extraTxt(st,players)}${duelTxt(st,players)}
 
 FORMAT DE SORTIE : uniquement un objet JSON valide, sans texte autour :
 ${st.split&&!st.over?`{"scenes":[{"players":["Prénom"],"place":"lieu court","sisters":["nino"],"narration":"voix du narrateur ou \\"\\"","lines":[{"sister":"nino","to":"Prénom, tous ou une sœur","mood":"un mot-émotion","text":"ce qu'elle dit"}],"choices":[]}],"away":{"miku":{"place":"sa chambre","far":false}},"texts":[],"effects":[],"deaths":[]${(st.crimes||[]).some(c=>!c.found)?',"crimes":[]':''},"missions_done":[]${st.duel?',"duel_winner":""':''},"stalled":false}
