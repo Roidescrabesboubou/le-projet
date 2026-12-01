@@ -22,7 +22,7 @@ Le détail est dans le coffre `F:\obsi\brain\2 - PROJETS\` :
 - `Salle de jeux\Salle de jeux - Catalogue des jeux.md`, `… - Journal.md`, `… - Outils Claude.md`.
 
 Pour une petite tâche, ne lis pas ces notes si le code suffit.
-**Quand tu changes un jeu, mets à jour sa note** (et sa version). En fin de session de travail : résumé dans `F:\obsi\brain\0 - INBOX\Sessions\`, puis note du projet (État actuel, À faire, Historique) et une ligne dans le Journal ; Catalogue si un jeu est ajouté, renommé ou caché.
+**Obsidian se met à jour tout seul, sans que je le demande** : après chaque série de changements poussée (pas en fin de conversation), mets à jour la note du jeu (+ sa version), une ligne dans le Journal, et le résumé de session du jour (créé s'il n'existe pas) ; en fin de session aussi État actuel / À faire / Historique de la note du projet. En fin de session de travail : résumé dans `F:\obsi\brain\0 - INBOX\Sessions\`, puis note du projet (État actuel, À faire, Historique) et une ligne dans le Journal ; Catalogue si un jeu est ajouté, renommé ou caché.
 
 ## Structure
 ```
