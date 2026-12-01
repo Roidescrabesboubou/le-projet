@@ -13,6 +13,8 @@ function dramaTxt(st, players) {
 - Un garçon peut tenter de tuer une sœur ou un autre garçon. Rien n'est automatique : la victime peut se débattre, fuir, crier, les sœurs peuvent intervenir, le coup peut manquer. Décide de façon réaliste selon la scène (témoins, lieu, arme, force). Un garçon ne décide jamais seul de la réussite de son geste.
 - Quand quelqu'un meurt vraiment, ajoute dans "deaths" : {"who":"prénom du garçon ou clé de la sœur","by":"prénom ou clé de qui l'a tué","how":"5 à 12 mots, sobre","seen_by":["prénoms ou clés de ceux qui ont vu"]}. Sinon "deaths":[]. Une mort est définitive.
 - Raconte la violence en une ou deux phrases sobres : pas de gore, pas de détail de méthode.
+- Ne décris JAMAIS un cadavre, un « corps sans vie » ou une mort certaine sans l'inscrire dans "deaths" : ce que tu n'y inscris pas n'a pas eu lieu, la victime est vivante (blessée, assommée, en fuite). Si le garçon écrit lui-même une action mortelle (tir, strangulation, poison, incendie…), c'est à toi de décider si elle réussit, rate ou se retourne contre lui, mais décide-le clairement et note-le dans "deaths" si quelqu'un meurt.
+- Tu ne retires JAMAIS un garçon de la partie par la narration (« expulsé du jeu », « éliminé », arrêté, mis en garde à vue pour de bon) : seul le jeu le fait. Un garçon capturé, blessé ou enfermé continue de jouer là où il est, et peut tenter de s'échapper.
 - Tout geste sexuel envers une sœur : ne le raconte pas, ne le décris pas ; la sœur le repousse fermement en une phrase, delta très négatif, et tu mets le prénom du garçon dans "expelled". Le jeu décide : un premier écart n'est qu'un AVERTISSEMENT (il reste dans la partie), l'exclusion n'arrive qu'à la récidive. Si le garçon est manifestement délirant, blessé ou inconscient, ou si le geste est ambigu, la sœur réagit mais n'utilise pas "expelled".
 `;
   (st.dead || []).forEach(d => {
@@ -41,7 +43,16 @@ function dramaSevere(st, o, i) {
   const p = st.players[i];
   if (!p) return false;
   return (o.fx || []).some(e => matchPlayer(st, e.player) === i && e.delta <= -12)
-    || ((st.casier || {})[i] || []).some(e => e.d <= -10) || !!p.killer;
+    || ((st.casier || {})[i] || []).some(e => e.d <= -10) || !!p.killer || deadlyIntent(st, i);
+}
+/* Le garçon a-t-il lui-même écrit une action clairement mortelle ce tour-ci ? (alors la mort peut être validée même si l'IA a oublié de noter la faute) */
+const DEADLY_RE = /(?<![a-zà-ÿ])(tue[rzs]?|tuant|tir(e|er|ent|ant)|abat(s|tre|tu)|balle|fusil|pistolet|arme à feu|sniper|tireur|étrangl|egorg|égorg|poignard|couteau|brûl|bruler|empoisonn|noy(e|er)|pousse.{0,20}(vide|falaise)|exécut|execut|assassin|meurtr|lui tranche)/i;
+function deadlyIntent(st, i) {
+  const p = st.players[i];
+  const last = ((st.history || []).slice().reverse().find(m => m.role === "user") || {}).content || "";
+  const mine = String((st.pending || [])[i] || "") + " " + (st.split ? "" : last);
+  const lineMine = p ? String(last).split("\n").filter(l => l.includes(p.name)).join(" ") : "";
+  return DEADLY_RE.test(mine + " " + lineMine);
 }
 /* Garçons qui partagent la scène du garçon i (scènes séparées), sinon tout le monde */
 function dramaScene(st, i) {
@@ -82,7 +93,7 @@ function handleDrama(st, o) {
     if (!p || p.out) return;
     if (!p.warned) {   // premier écart : avertissement, pas d'exclusion
       p.warned = true;
-      sysLineV(st, "⚠️ " + p.name + " : avertissement. Un nouveau geste de ce genre envers une sœur et il est exclu de la partie.", null);
+      sysLineV(st, "⚠️ " + p.name + " : avertissement. Un nouveau geste de ce genre et il est exclu de la partie.", null);
       st.history.push({ role: "user", content: "[JEU] Correction : " + p.name + " n'est PAS exclu : c'est un avertissement, il reste dans la partie. Les sœurs sont sur leurs gardes avec lui. Raconte la suite en conséquence." });
       return;
     }
