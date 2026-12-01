@@ -127,7 +127,7 @@ body.invite-seul #m1,body.invite-seul #m2,body.invite-seul #btnHost,body.invite-
           <button class="ghost" id="btnJoin">🔗 Rejoindre</button>
         </div>
         <label id="simRow" style="display:block;margin-top:8px"><input type="checkbox" id="simChk"> ⚡ Réponses simultanées (tous répondent en même temps)</label>
-        <div style="margin-top:8px"><button class="ghost" id="btnNetTest">🩺 Tester la connexion en ligne</button> <small class="hint">version : v16.7 (relais MQTT communs)</small></div>
+        <div style="margin-top:8px"><button class="ghost" id="btnNetTest">🩺 Tester la connexion en ligne</button> <small class="hint">version : v16.8 (relais MQTT communs)</small></div>
         <p class="hint" id="netInfo"></p>
         <div id="roomLink" class="hidden"><input id="roomUrl" readonly><button class="ghost" id="btnCopy">📋 Copier le lien</button></div>
       </div>
@@ -1118,7 +1118,7 @@ function recapText(t){
 async function finishExtras(st,id){
   if(st.split){
     const sis=transcript(histOfSt(st),"Les sœurs"),txt=((st.sum&&st.sum.text?"RÉSUMÉ DU DÉBUT :\n"+st.sum.text+"\n\n":"")+"DÉROULÉ (scène par scène) :\n"+sis).slice(-14000);
-    const system="Tu es le narrateur malicieux d'un jeu de séduction avec les cinq sœurs Nakano. Pendant la partie, les garçons étaient parfois dans des scènes séparées et ne voyaient que la leur. Écris maintenant le RÉCAP SECRET, lu par tous les joueurs à la fin : 6 à 10 phrases vivantes et drôles, en français, qui dévoilent ce qui s'est passé dans les scènes où chacun n'était pas (qui était avec qui, moments forts, gaffes, rumeurs, textos, étapes réussies ou ratées). Commence par « Pendant ce temps… ». Ne parle ni de scores ni de règles. Réponds uniquement par le texte.";
+    const ef=endFacts(st),system="Tu es le narrateur d'un jeu de séduction avec les cinq sœurs Nakano. Pendant la partie, les garçons étaient parfois dans des scènes séparées et ne voyaient que la leur. Écris maintenant le RÉCAP SECRET, lu par tous les joueurs à la fin : 6 à 10 phrases, en français, qui dévoilent ce qui s'est passé dans les scènes où chacun n'était pas (qui était avec qui, moments forts, rumeurs, textos, étapes réussies ou ratées, drames). RÈGLES : n'utilise QUE des événements présents dans le DÉROULÉ ci-dessous ; n'invente aucun fait, objet, personnage ni gag. Le ton suit la partie : léger et drôle si elle l'était, sérieux et sobre s'il y a eu des morts, des enlèvements, des crimes ou des arrestations (jamais de blague là-dessus, pas de gore). Respecte les FAITS CERTAINS, ne les contredis jamais ; une sœur morte ne fait plus rien après sa mort." + (ef ? "\n\nFAITS CERTAINS :\n" + ef : "") + "\n\nCommence par « Pendant ce temps… ». Ne parle ni de scores ni de règles. Réponds uniquement par le texte.";
     for(const p of aiOrder()){
       try{let t=(await rawCall(p,{system,messages:[{role:"user",content:txt}],json:false,max:900,ms:30000})).trim();
         t=recapText(t);

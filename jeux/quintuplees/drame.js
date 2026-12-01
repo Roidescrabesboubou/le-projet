@@ -31,7 +31,7 @@ function dramaTxt(st, players) {
 - ${nm(c.i)} peut cacher le corps, effacer les traces, mentir, se faire un alibi. Juge de façon réaliste. RÈGLE D'OR : les soupçons ne montent QUE quand un NOUVEL indice concret apparaît CE tour (un témoin, une trace oubliée, un mensonge contredit, un objet retrouvé, une sœur qui enquête et trouve quelque chose). Sans nouvel indice, "suspicion_delta" est 0 (ou négatif si le garçon s'est montré discret et a effacé des traces) : le temps qui passe, un trajet, l'attente, le fait d'avoir déjà commis le crime ne sont PAS des indices. Un corps bien caché (enterré, loin, soigneusement) ne se retrouve pas par hasard : il n'est découvert que si quelqu'un a une vraie raison de chercher à cet endroit précis. Les sœurs remarquent l'absence ; Itsuki et Nino enquêtent, mais ça prend plusieurs tours.
 `;
   });
-  if (open.length) t += `- À chaque réponse, pour chaque crime caché, ajoute dans "crimes" : {"victim":"clé de la sœur ou prénom","clue":"le nouvel indice concret de CE tour, ou \"\" s'il n'y en a aucun","suspicion_delta":n (de -5 à +40 ; 0 si "clue" est vide),"body":"où est le corps maintenant, 3 à 8 mots","found":false}. "found":true seulement si "clue" décrit une vraie découverte (corps trouvé, preuve claire, témoin, aveu) : raconte la découverte, sobrement. Les soupçons seuls n'entraînent jamais d'arrestation.
+  if (open.length) t += `- À chaque réponse, pour chaque crime caché, ajoute dans "crimes" : {"victim":"clé de la sœur ou prénom","clue":"le nouvel indice de CE tour en une phrase précise (QUI a trouvé QUOI, où), ou \"\" s'il n'y en a aucun","suspicion_delta":n (de -5 à +40 ; 0 si "clue" est vide),"body":"où est le corps maintenant, 3 à 8 mots","found":false}. "found":true seulement si "clue" décrit une vraie découverte (corps trouvé, preuve claire, témoin, aveu) : raconte la découverte, sobrement. Les soupçons seuls n'entraînent jamais d'arrestation.
 `;
   return t;
 }
@@ -64,14 +64,17 @@ function dropDead(st, o) {
   if (o.here) o.here = o.here.filter(k => !isDead(st, k));
 }
 function dramaCaught(st, c, why) {
-  c.found = true; c.susp = 100;
-  const p = st.players[c.i], d = c.k ? deadOf(st, c.k) : null;
-  if (d) d.found = true;
+  // tous les crimes du même événement (même garçon, même tour) sont découverts ensemble
+  const all = [c, ...(st.crimes || []).filter(o => o !== c && !o.found && o.ev && o.ev === c.ev)];
+  all.forEach(o => { o.found = true; o.susp = 100; const d = o.k ? deadOf(st, o.k) : null; if (d) d.found = true; });
+  const p = st.players[c.i];
   if (p && !p.out) { p.out = true; p.arrested = true; }
-  sysLineV(st, "🚔 Crime découvert" + (why ? " (" + why + ")" : "") + " : " + (p ? p.name : "?") + " a tué " + c.vn + "." + (p && p.arrested ? " Il est arrêté et quitte la partie." : ""), null);
+  const vs = all.map(o => o.vn).join(" et ");
+  sysLineV(st, "🚔 Crime découvert : " + (p ? p.name : "?") + " a tué " + vs + "." + (why ? " Pourquoi : " + why + "." : "") + (p && p.arrested ? " Il est arrêté et quitte la partie." : ""), null);
 }
 function handleDrama(st, o) {
   if (!st || !st.cinq || !o) return;
+  st.dramaTurn = (st.dramaTurn || 0) + 1;
   const fixes = [];
   // exclusion (geste sexuel) : rien n'est raconté, le joueur sort
   (o.expelled || []).forEach(n => {
@@ -96,7 +99,7 @@ function handleDrama(st, o) {
     const seenP = seen.map(x => matchPlayer(st, x)).filter(i => i >= 0 && !st.players[i].out);
     const crime = (vn, k, pv) => {
       const K = st.players[bi]; K.killer = true;
-      const c = { vn, k, pv, i: bi, body: "", susp: 0, found: false };
+      const c = { vn, k, pv, i: bi, body: "", susp: 0, found: false, t: st.dramaTurn, ev: st.dramaTurn + "|" + bi };
       (st.crimes = st.crimes || []).push(c);
       if (seenS.length) dramaCaught(st, c, seenS.map(k => SISTERS[k].name).join(" et ") + (seenS.length > 1 ? " ont" : " a") + " tout vu");
       else sysLineV(st, "🔪 Aucune sœur n'a rien vu… pour l'instant. " + K.name + " peut tenter de cacher le corps et les traces, mais un plan bâclé se retournera contre lui.", st.split ? [bi] : null);
@@ -134,7 +137,9 @@ function handleDrama(st, o) {
     const before = c.susp;
     c.susp = Math.max(0, Math.min(90, c.susp + dv));   // 90 max : seule une vraie découverte mène à l'arrestation
     if (x.body) c.body = String(x.body).replace(/\s+/g, " ").trim().slice(0, 60);
-    if (x.found === true && clue) dramaCaught(st, c, String(x.clue).trim().slice(0, 80));
+    if (x.found === true && clue && c.t === st.dramaTurn) {   // un crime n'est jamais découvert au tour même où il est commis (sauf témoin direct)
+      st.history.push({ role: "user", content: "[JEU] Correction : le crime sur " + c.vn + " n'est PAS encore découvert : personne ne l'a vu et l'enquête n'a pas commencé. Il ne peut être découvert qu'à un tour suivant, avec un indice précis." });
+    } else if (x.found === true && clue) dramaCaught(st, c, String(x.clue).trim().slice(0, 200));
     else if (c.susp !== before) sysLineV(st, "🕵️ Soupçons sur la disparition de " + c.vn + " : " + c.susp + "/100" + (dv > 0 ? " (+" + dv + ")" : " (" + dv + ")") + (c.body ? " · corps : " + c.body : ""), st.split ? [c.i] : null);
   });
   // plus d'étape, de duel ni de scène avec un mort
@@ -165,4 +170,22 @@ function secretPhrase(st, i, text) {
   p.aff = affMax(st, p);
   sysLineV(st, win ? "🎲 La phrase secrète de " + p.name + " charme toutes les sœurs : +1 ❤ avec chacune."
                    : "🎲 La phrase secrète de " + p.name + " tombe très mal : -10 ❤ avec toutes les sœurs.", null);
+}
+
+/* Faits certains pour le récap de fin (le récap ne doit rien inventer ni les contredire) */
+function endFacts(st) {
+  let t = "";
+  (st.dead || []).forEach(d => { t += `- ${SISTERS[d.k].name} est morte, tuée par ${(st.players[d.by] || { name: "?" }).name} (${d.how || "?"}) ; ${d.found ? "le crime a été découvert" : "le crime n'a jamais été découvert"}.
+`; });
+  st.players.forEach(p => {
+    if (p.dead) t += `- ${p.name} est mort.
+`;
+    if (p.arrested) t += `- ${p.name} a été arrêté par la police.
+`;
+    if (p.expelled) t += `- ${p.name} a été exclu de la partie.
+`;
+  });
+  (st.taken || []).forEach(x => { if (SISTERS[x.k]) t += `- ${SISTERS[x.k].name} est en couple avec ${(st.players[x.i] || { name: "?" }).name}.
+`; });
+  return t;
 }
