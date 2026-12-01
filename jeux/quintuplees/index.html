@@ -127,7 +127,7 @@ body.invite-seul #m1,body.invite-seul #m2,body.invite-seul #btnHost,body.invite-
           <button class="ghost" id="btnJoin">🔗 Rejoindre</button>
         </div>
         <label id="simRow" style="display:block;margin-top:8px"><input type="checkbox" id="simChk"> ⚡ Réponses simultanées (tous répondent en même temps)</label>
-        <div style="margin-top:8px"><button class="ghost" id="btnNetTest">🩺 Tester la connexion en ligne</button> <small class="hint">version : v16.5 (relais MQTT communs)</small></div>
+        <div style="margin-top:8px"><button class="ghost" id="btnNetTest">🩺 Tester la connexion en ligne</button> <small class="hint">version : v16.6 (relais MQTT communs)</small></div>
         <p class="hint" id="netInfo"></p>
         <div id="roomLink" class="hidden"><input id="roomUrl" readonly><button class="ghost" id="btnCopy">📋 Copier le lien</button></div>
       </div>
@@ -1027,10 +1027,39 @@ const PARTS=[
 const MISSIONS=["Fais rire {A} aux éclats","Obtiens une vraie confidence de {A}","Aide {A} à régler un de ses problèmes (devoirs, club, souci du quotidien)",
   "Réconcilie {A} et {B} après une dispute entre elles","Fais en sorte que {A} prenne ta défense devant ses sœurs","Obtiens que {A} t'invite quelque part",
   "Fais en sorte que {A} te prépare ou t'offre quelque chose","Convaincs {A} de te présenter à son club ou à sa passion"];
-function newMissions(n){
+const MIS_FIX=t=>t.replace(/que ([AEIOU])/g,"qu'$1").replace(/de ([AEIOU])/g,"d'$1");
+const MIS_HARD=[   // missions difficiles : plus de points, vérifiées par le jeu à la fin (sauf les deux dernières, jugées par l'IA)
+  {type:"kill",pts:40,t:"Tue {A} sans te faire arrêter : aucun témoin, corps caché, jamais découvert"},
+  {type:"zero",pts:25,t:"Termine la partie à 0 % avec {A} : elle doit te détester"},
+  {type:"two",pts:30,min:60,t:"Termine la partie avec {A} ET {B} toutes les deux à 60 % ou plus"},
+  {type:"ai",pts:25,t:"Fais pleurer {A}, puis obtiens son pardon avant la fin de la partie"},
+  {type:"ai",pts:30,t:"Brouille {A} et {B} sans qu'elles sachent que c'est toi"}];
+function newMissions(n,players){
   const K=Object.keys(SISTERS),pool=MISSIONS.slice().sort(()=>Math.random()-.5);
-  return Array.from({length:n},(_,i)=>{const a=K[Math.floor(Math.random()*5)];let b;do{b=K[Math.floor(Math.random()*5)];}while(b===a);
-    return{t:pool[i%pool.length].replace("{A}",SISTERS[a].name).replace("{B}",SISTERS[b].name).replace(/\bque ([AEIOU])/g,"qu'$1").replace(/\bde ([AEIOU])/g,"d'$1"),done:false};});
+  return Array.from({length:n},(_,i)=>{
+    const a0=K[Math.floor(Math.random()*5)];let b0;do{b0=K[Math.floor(Math.random()*5)];}while(b0===a0);
+    if(Math.random()<.4){
+      const P=players&&players[i],ok=MIS_HARD.filter(m=>m.type!=="zero"||!P||K.some(k=>(P.h[k]||0)>=8));
+      const H=ok[Math.floor(Math.random()*ok.length)];let a=a0;
+      if(H.type==="zero"&&P){const c=K.filter(k=>(P.h[k]||0)>=8);a=c[Math.floor(Math.random()*c.length)];}
+      return{t:MIS_FIX(H.t.replace("{A}",SISTERS[a].name).replace("{B}",SISTERS[b0].name)),type:H.type,pts:H.pts,a,b:b0,min:H.min,done:false};
+    }
+    return{t:MIS_FIX(pool[i%pool.length].replace("{A}",SISTERS[a0].name).replace("{B}",SISTERS[b0].name)),type:"ai",pts:15,a:a0,b:b0,done:false};});
+}
+/* La mission est-elle réussie ? (vérifiée à la fin de la partie ; les points ne comptent qu'à la fin) */
+function misOK(st,p,i){
+  const m=p&&p.mission;if(!m)return false;
+  if(m.type==="kill")return(st.dead||[]).some(d=>d.k===m.a&&d.by===i)&&!p.arrested&&!p.expelled&&!p.dead;
+  if(m.type==="zero")return(p.h[m.a]||0)<=0&&!isDead(st,m.a)&&!p.expelled;
+  if(m.type==="two")return(p.h[m.a]||0)>=m.min&&(p.h[m.b]||0)>=m.min&&!isDead(st,m.a)&&!isDead(st,m.b);
+  return!!m.done;
+}
+/* Affinités de départ (5 sœurs) : toutes différentes mais de même somme pour chaque joueur (équilibre), aucune au-dessus de 35 % */
+function startAff(M){
+  M=Math.min(M,30);const n=5,sp=Math.max(0,Math.min(M,35-M,12)),lo=Math.max(0,M-sp),hi=Math.min(35,M+sp),target=M*n;
+  const v=Array.from({length:n},()=>Math.round(lo+Math.random()*(hi-lo)));
+  for(let g=0;g<400;g++){const d=target-v.reduce((a,b)=>a+b,0);if(!d)break;const i=Math.floor(Math.random()*n),t=d>0?1:-1;if(v[i]+t>=lo&&v[i]+t<=hi)v[i]+=t;}
+  return v;
 }
 const isGhost=(st,i)=>!!(st&&st.split&&st.players[i]&&st.players[i].out&&!st.players[i].expelled&&!st.players[i].arrested&&!st.over);
 function stat(p,k,x,why){   // statistiques pour les médailles
@@ -1097,13 +1126,13 @@ async function finishExtras(st,id){
     }
     if(st.var){const V=st.var;sysLineV(st,"🤫 Les secrets de cette partie — "+Object.keys(V.situ).map(k=>SISTERS[k].name+" : "+V.situ[k]+" Aime "+V.gouts[k].aime.join(" et ")+", déteste "+V.gouts[k].deteste[0]+".").join("\n"),null);}
     if(st.crimes&&st.crimes.length)sysLineV(st,"🔪 Les crimes de cette partie — "+st.crimes.map(c=>(st.players[c.i]||{name:"?"}).name+" a tué "+c.vn+(c.found?" (démasqué)":" : jamais découvert ! Corps : "+(c.body||"jamais déplacé")+", soupçons "+c.susp+"/100")).join("\n"),null);
-    if(st.players.some(p=>p.mission))sysLineV(st,"🎯 Missions secrètes — "+st.players.map(p=>p.name+" : « "+(p.mission?p.mission.t:"?")+" » "+(p.mission&&p.mission.done?"✅":"❌")).join(" · "),null);
+    if(st.players.some(p=>p.mission))sysLineV(st,"🎯 Missions secrètes — "+st.players.map(p=>p.name+" : « "+(p.mission?p.mission.t:"?")+" » "+(p.mission&&misOK(st,p,st.players.indexOf(p))?"✅ +"+p.mission.pts:"❌")).join(" · "),null);
   }
   const K=Object.keys(SISTERS),P=st.players;
   const rank=P.map(p=>{const best=K.slice().sort((a,b)=>p.h[b]-p.h[a])[0],ms=K.reduce((a,k)=>a+(p.m?p.m[k].ms:0),0);
     const avg=Math.round(K.reduce((a,k)=>a+Math.max(0,p.h[k]),0)/K.length),won=K.filter(k=>p.h[k]>=100).length;
     // points = meilleure sœur + moyenne des cinq (être apprécié de toutes compte autant) + étapes + mission + conquêtes
-    return{name:p.name,best,v:p.h[best],avg,ms,mis:p.mission?p.mission.done:null,won,fd:(p.found||[]).length,bad:p.killer?"🔪 meurtrier":p.expelled?"⛔ exclu":"",score:p.h[best]+avg+10*ms+(p.mission&&p.mission.done?15:0)+20*won+5*(p.found||[]).length};}).sort((a,b)=>(!!a.bad-!!b.bad)||(b.won>0)-(a.won>0)||b.score-a.score);
+    return{name:p.name,best,v:p.h[best],avg,ms,mis:p.mission?misOK(st,p,st.players.indexOf(p)):null,won,fd:(p.found||[]).length,bad:p.killer?"🔪 meurtrier":p.expelled?"⛔ exclu":"",score:p.h[best]+avg+10*ms+(p.mission&&misOK(st,p,st.players.indexOf(p))?p.mission.pts||15:0)+20*won+5*(p.found||[]).length};}).sort((a,b)=>(!!a.bad-!!b.bad)||(b.won>0)-(a.won>0)||b.score-a.score);
   const med=[],top=(f,cond)=>{const b=P.slice().sort((x,y)=>f(y)-f(x))[0];return b&&cond(f(b))?b:null;};
   P.forEach(p=>{const n=K.filter(k=>p.h[k]>=100).length;if(n>=2)med.push({ico:"👑",t:n===5?"Le cœur des cinq":"Cœur multiple",n:p.name,d:n+" sœurs conquises en même temps"});});
   let b=top(p=>K.reduce((a,k)=>a+p.h[k],0),v=>v>0);if(b)med.push({ico:"💘",t:"Le plus aimé des cinq",n:b.name,d:"le plus d'affection en tout"});
@@ -1111,7 +1140,7 @@ async function finishExtras(st,id){
   b=top(p=>-((p.stats&&p.stats.worst)?p.stats.worst.d:0),v=>v>0);if(b)med.push({ico:"🤡",t:"La pire gaffe",n:b.name,d:b.stats.worst.d+" ❤ avec "+SISTERS[b.stats.worst.k].name+(b.stats.worst.why?" ("+b.stats.worst.why+")":"")});
   b=top(p=>(p.stats&&p.stats.sms)||0,v=>v>0);if(b)med.push({ico:"📱",t:"Accro au téléphone",n:b.name,d:b.stats.sms+" texto"+(b.stats.sms>1?"s":"")});
   b=top(p=>(p.stats&&p.stats.rum)||0,v=>v>0);if(b)med.push({ico:"👻",t:"Le roi des rumeurs",n:b.name,d:b.stats.rum+" rumeur"+(b.stats.rum>1?"s":"")});
-  const ag=P.filter(p=>p.mission&&p.mission.done);if(ag.length)med.push({ico:"🎯",t:"Agent secret",n:ag.map(p=>p.name).join(", "),d:"mission secrète réussie"});
+  const ag=P.filter(p=>p.mis);if(ag.length)med.push({ico:"🎯",t:"Agent secret",n:ag.map(p=>p.name).join(", "),d:"mission secrète réussie"});
   st.final={rank,med};
 }
 /* Présence des sœurs : ici (dans ma scène), other (avec un autre garçon), near (absente mais à portée), far (partie loin) */
@@ -1147,8 +1176,8 @@ function updatePresence(st,o){
 function extraTxt(st,players){
   let t="";
   if(st.split&&players.some(p=>p.mission&&!p.out))t+=`OBJECTIFS SECRETS DES GARÇONS (ne les révèle jamais, n'y fais jamais allusion ; offre de temps en temps des occasions naturelles, sans les servir sur un plateau) :
-${players.filter(p=>p.mission&&!p.out).map(p=>"- "+p.name+" : « "+p.mission.t+" »"+(p.mission.done?" (déjà réussi)":"")).join("\n")}
-Quand un garçon accomplit VRAIMENT le sien (de façon claire et méritée, pas à moitié), ajoute son prénom dans "missions_done".
+${players.filter(p=>p.mission&&!p.out).map(p=>"- "+p.name+" : « "+p.mission.t+" »"+(p.mission.type&&p.mission.type!=="ai"?" (vérifié par le jeu à la fin : ne mets PAS son prénom dans missions_done"+(p.mission.type==="kill"?", ne lui offre AUCUNE occasion, ne l'y pousse pas : un meurtre n'a lieu que s'il le décide et selon les règles VIOLENCE ET MORT":"")+")":(p.mission.done?" (déjà réussi)":""))).join("\n")}
+Quand un garçon accomplit VRAIMENT le sien (de façon claire et méritée, pas à moitié), ajoute son prénom dans "missions_done" (seulement pour les missions que le jeu ne vérifie pas lui-même).
 `;
   if(players.length>1)t+=`JALOUSIE ENTRE SŒURS : les sœurs réagissent aussi entre elles à ce que vivent les garçons avec leurs sœurs (taquineries, jalousie si elles apprécient le même garçon, solidarité, petits sabotages). Les relations ne sont pas étanches.
 `;
@@ -1713,7 +1742,7 @@ async function runRound5(st,intro){
     if(T&&!intro)resolveTrial5(st,st.players[T.i],vd||{ms:"",spk:0});
     if(dj)resolveDuel(st,o.duelWinner);
     (o.missionsDone||[]).forEach(n=>{const i=matchPlayer(st,n),p=st.players[i];
-      if(p&&p.mission&&!p.mission.done){p.mission.done=true;sysLineV(st,"🎯 Mission secrète réussie : « "+p.mission.t+" » ! (+15 points au classement final)",[i]);burst("🎯",6);}});
+      if(p&&p.mission&&!p.mission.done&&(!p.mission.type||p.mission.type==="ai")){p.mission.done=true;sysLineV(st,"🎯 Mission secrète accomplie : « "+p.mission.t+" ». Les points ne comptent qu'à la fin de la partie.",[i]);burst("🎯",6);}});
     st.players.forEach((q,i)=>{if(!q.out&&q.aff<=0){q.out=true;sysLineV(st,`💔 ${q.name} a perdu l'intérêt des cinq sœurs et quitte la course. 👻 Nouveau rôle : ami de la famille, avec vue sur toutes les scènes et une rumeur à glisser tous les 3 tours.`,null);}});
     if(!intro)advanceTime(st);
     if(!st.duel&&!st.duelLaunch){const d=findDuel(st);if(d)st.duelLaunch=d;}
@@ -2122,8 +2151,8 @@ function showScenarios(id){
       const used=new Set();
       names=names.map(n=>{let x=n,k=2;while(used.has(x.toLowerCase()))x=n+" ("+(k++)+")";used.add(x.toLowerCase());return x;});
       const c5=id==="cinq",sp=c5&&mode===3&&net.guests.length>0;
-      state[id]={cinq:c5,players:names.map(n=>({name:n,aff:chosen.aff,turns:0,out:false,ms:c5?4:msStart(chosen.aff),trial:0,tries:[0,0,0,0],...(c5?{stats:{worst:null,sms:0,rum:0},dayStart:Object.fromEntries(Object.keys(SISTERS).map(k=>[k,chosen.aff])),h:Object.fromEntries(Object.keys(SISTERS).map(k=>[k,chosen.aff])),m:Object.fromEntries(Object.keys(SISTERS).map(k=>[k,{ms:msStart(chosen.aff),trial:0,tries:[0,0,0,0]}]))}:{})})),inject:[],event:null,evCool:2,evUsed:[],form:null,lastForm:[],choices:[],cur:firstPlayer(names.length),history:[],over:false,mood:"",lines:[],sc:chosen,winner:null,mystery:mys&&!c5,revealed:false,wrong:[],sim:sp||(!c5&&mode===3&&$("simChk").checked),split:sp,...(c5&&names.length>1?{day:{n:1,p:chosen.id==="tuteur"?1:0,k:0},jalCool:4}:{}),ghostCd:names.map(()=>0),ghostMsg:names.map(()=>""),groups:[{place:"",players:names.map((n,i)=>i),sisters:Object.keys(SISTERS)}],answered:names.map(()=>false),pending:names.map(()=>null),qid:0,timed:0,cutCool:c5?1e9:3,passRow:0,passNote:[],silent:0,lastGuest:""};
-      if(sp)newMissions(names.length).forEach((m,i)=>{state[id].players[i].mission=m;});
+      state[id]={cinq:c5,players:names.map(n=>({name:n,aff:chosen.aff,turns:0,out:false,ms:c5?4:msStart(chosen.aff),trial:0,tries:[0,0,0,0],...(c5?(()=>{const v=startAff(chosen.aff),K=Object.keys(SISTERS),h=Object.fromEntries(K.map((k,j)=>[k,v[j]]));return{aff:Math.max(...v),stats:{worst:null,sms:0,rum:0},dayStart:{...h},h,m:Object.fromEntries(K.map(k=>[k,{ms:msStart(h[k]),trial:0,tries:[0,0,0,0]}]))};})():{})})),inject:[],event:null,evCool:2,evUsed:[],form:null,lastForm:[],choices:[],cur:firstPlayer(names.length),history:[],over:false,mood:"",lines:[],sc:chosen,winner:null,mystery:mys&&!c5,revealed:false,wrong:[],sim:sp||(!c5&&mode===3&&$("simChk").checked),split:sp,...(c5&&names.length>1?{day:{n:1,p:chosen.id==="tuteur"?1:0,k:0},jalCool:4}:{}),ghostCd:names.map(()=>0),ghostMsg:names.map(()=>""),groups:[{place:"",players:names.map((n,i)=>i),sisters:Object.keys(SISTERS)}],answered:names.map(()=>false),pending:names.map(()=>null),qid:0,timed:0,cutCool:c5?1e9:3,passRow:0,passNote:[],silent:0,lastGuest:""};
+      if(sp)newMissions(names.length,state[id].players).forEach((m,i)=>{state[id].players[i].mission=m;});
       if(c5){state[id].var=newVariete();const C=cadreOf(state[id]);if(C&&C.parts)state[id].parts=C.parts;}
       $("scen").classList.add("hidden");enterGame(id);
     };
@@ -2142,7 +2171,7 @@ function enterGame(id){
   if(!st.over&&st.history.length===0&&multi&&!st.sim)sysLine(st,"🎲 "+st.players[st.cur].name+" commence.");
   if(!st.over&&st.history.length===0&&st.var){const C=cadreOf(st);if(C)sysLine(st,"🗺️ Cadre de la partie : "+C.ico+" "+C.name);}
   if(!st.over&&st.history.length===0&&st.day){const P=partsOf(st)[st.day.p];sysLine(st,`🕒 Jour 1 · ${P.ico} ${P.name}`);}
-  if(!st.over&&st.history.length===0&&st.split)st.players.forEach((p,i)=>{if(p.mission)sysLineV(st,"🎯 Ta mission secrète (personne d'autre ne la connaît) : « "+p.mission.t+" ». Réussie = +15 points au classement final.",[i]);});
+  if(!st.over&&st.history.length===0&&st.split)st.players.forEach((p,i)=>{if(p.mission)sysLineV(st,"🎯 Ta mission secrète (personne d'autre ne la connaît) : « "+p.mission.t+" ». Réussie = +"+(p.mission.pts||15)+" points, comptés seulement à la fin de la partie."+((p.mission.pts||15)>15?" 🔥 Mission difficile.":""),[i]);});
   updateBar();
   if(st.over) showEnd(st);
   else if(st.history.length===0&&st.split){
@@ -2376,7 +2405,7 @@ function showEnd(st){
     fz.appendChild(ol);
     const ex=document.createElement("small");ex.className="hint";ex.style.cssText="display:block;margin:-6px 0 10px";
     if(st.taken&&st.taken.length){const tk=document.createElement("small");tk.className="hint";tk.style.cssText="display:block;margin:-6px 0 4px";tk.textContent="💞 Couples déjà formés : "+st.taken.map(t=>SISTERS[t.k].name+" et "+(st.players[t.i]||{name:"?"}).name).join(", ");fz.appendChild(tk);}
-    ex.textContent="Points = meilleure sœur + moyenne des cinq + 10 par étape + 15 si mission réussie + 20 par sœur conquise + 5 par goût secret découvert. Qui a conquis une sœur passe devant.";fz.appendChild(ex);
+    ex.textContent="Points = meilleure sœur + moyenne des cinq + 10 par étape + points de mission (15 à 40) + 20 par sœur conquise + 5 par goût secret découvert. Qui a conquis une sœur passe devant.";fz.appendChild(ex);
     if(st.final.med.length){const h2=document.createElement("b");h2.textContent="🏅 Médailles";fz.appendChild(h2);
       const ul=document.createElement("ul");ul.style.margin="4px 0";
       st.final.med.forEach(m=>{const li=document.createElement("li");li.textContent=m.ico+" "+m.t+" : "+m.n+" ("+m.d+")";ul.appendChild(li);});fz.appendChild(ul);}
