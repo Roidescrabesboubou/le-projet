@@ -25,6 +25,8 @@ function dramaTxt(st, players) {
     if (p.dead) t += `- ${p.name} est mort : il ne parle plus et ne joue plus.\n`;
     else if (p.arrested) t += `- ${p.name} a été arrêté par la police : il n'est plus là.\n`;
     else if (p.expelled) t += `- ${p.name} a été chassé : il n'est plus là.\n`;
+    else if (p.wanted) t += `- ${p.name} A ÉTÉ PRIS : la police est en route${p.wanted.left > 1 ? "" : " et C'EST SON DERNIER TOUR : termine par son arrestation, racontée"}. Fais de sa cavale un moment vivant et burlesque (excuses lamentables, cachettes ridicules, fuite ratée, sœurs furieuses ou paniquées), sans gore. Il ne peut plus tuer ni s'échapper pour de bon.
+`;
     else if (p.warned) t += `- ${p.name} a déjà reçu un avertissement pour un geste déplacé : les sœurs restent sur leurs gardes avec lui.\n`;
   });
   const open = (st.crimes || []).filter(c => !c.found);
@@ -79,10 +81,14 @@ function dramaCaught(st, c, why) {
   const all = [c, ...(st.crimes || []).filter(o => o !== c && !o.found && o.ev && o.ev === c.ev)];
   all.forEach(o => { o.found = true; o.susp = 100; const d = o.k ? deadOf(st, o.k) : null; if (d) d.found = true; });
   const p = st.players[c.i];
-  if (p && !p.out) { p.out = true; p.arrested = true; }
+  // pris : une cavale de 2 tours avant l'arrestation
+  const cavale = p && !p.out && !p.wanted;
+  if (cavale) p.wanted = { left: 2, t: st.dramaTurn };
   const vs = all.map(o => o.vn).join(" et ");
-  sysLineV(st, "🚔 Crime découvert : " + (p ? p.name : "?") + " a tué " + vs + "." + (why ? " Pourquoi : " + why + "." : "") + (p && p.arrested ? " Il est arrêté et quitte la partie." : ""), null);
+  sysLineV(st, "🚔 Crime découvert : " + (p ? p.name : "?") + " a tué " + vs + "." + (why ? " Pourquoi : " + why + "." : "") + (cavale ? " 🚨 La police est en route : encore 2 tours avant l'arrestation !" : ""), null);
 }
+// en cavale depuis un tour précédent : il ne peut plus tuer
+const enCavale = (st, i) => { const w = st.players[i].wanted; return !!w && w.t !== st.dramaTurn; };
 function handleDrama(st, o) {
   if (!st || !st.cinq || !o) return;
   st.dramaTurn = (st.dramaTurn || 0) + 1;
@@ -117,7 +123,7 @@ function handleDrama(st, o) {
     };
     if (sk) {   // une sœur meurt : seulement des mains d'un garçon qui a commis quelque chose de grave
       if (isDead(st, sk)) return;
-      if (bi < 0 || st.players[bi].out || !dramaSevere(st, o, bi)) { fixes.push(SISTERS[sk].name + " n'est PAS morte : elle est blessée ou a pu s'échapper"); return; }
+      if (bi < 0 || st.players[bi].out || enCavale(st, bi) || !dramaSevere(st, o, bi)) { fixes.push(SISTERS[sk].name + " n'est PAS morte : elle est blessée ou a pu s'échapper"); return; }
       const kn = [...new Set([bi, ...dramaScene(st, bi), ...seenP])];
       (st.dead = st.dead || []).push({ k: sk, by: bi, how, found: false, kn });
       sysLineV(st, "☠️ " + SISTERS[sk].name + " est morte" + (how ? " : " + how : "") + ".", st.split ? kn : null);
@@ -125,7 +131,7 @@ function handleDrama(st, o) {
     } else if (vi >= 0) {   // un garçon meurt
       const p = st.players[vi];
       if (!p || p.dead) return;
-      const ok = bi >= 0 && bi !== vi ? !st.players[bi].out && dramaSevere(st, o, bi) : dramaSevere(st, o, vi);
+      const ok = bi >= 0 && bi !== vi ? !st.players[bi].out && !enCavale(st, bi) && dramaSevere(st, o, bi) : dramaSevere(st, o, vi);
       if (!ok) { fixes.push(p.name + " n'est PAS mort : il est blessé ou assommé, mais vivant"); return; }
       p.out = true; p.dead = true;
       sysLineV(st, "☠️ " + p.name + " est mort" + (how ? " : " + how : "") + "." + (st.split ? " 👻 Il reste en fantôme : il voit toutes les scènes et glisse une rumeur tous les 3 tours." : ""), null);
@@ -152,6 +158,14 @@ function handleDrama(st, o) {
       st.history.push({ role: "user", content: "[JEU] Correction : le crime sur " + c.vn + " n'est PAS encore découvert : personne ne l'a vu et l'enquête n'a pas commencé. Il ne peut être découvert qu'à un tour suivant, avec un indice précis." });
     } else if (x.found === true && clue) dramaCaught(st, c, String(x.clue).trim().slice(0, 200));
     else if (c.susp !== before) sysLineV(st, "🕵️ Soupçons sur la disparition de " + c.vn + " : " + c.susp + "/100" + (dv > 0 ? " (+" + dv + ")" : " (" + dv + ")") + (c.body ? " · corps : " + c.body : ""), st.split ? [c.i] : null);
+  });
+  // cavale : un tour de moins à chaque tour où il joue, puis arrestation
+  st.players.forEach((p, i) => {
+    const w = p.wanted;
+    if (!w || p.out || w.t === st.dramaTurn || !(st.sim || st.split || st.cur === i)) return;
+    if (--w.left > 0) return sysLineV(st, "🚨 La police se rapproche de " + p.name + " : dernier tour avant l'arrestation.", null);
+    p.out = true; p.arrested = true;
+    sysLineV(st, "🚓 " + p.name + " est arrêté." + (st.players.length > 1 ? " 👁️ La suite de la partie se regarde en spectateur." : ""), null);
   });
   // plus d'étape, de duel ni de scène avec un mort
   const bad = t => t && ((st.players[t.i] || {}).out || isGone(st, t.k));
@@ -192,6 +206,8 @@ function endFacts(st) {
     if (p.dead) t += `- ${p.name} est mort.
 `;
     if (p.arrested) t += `- ${p.name} a été arrêté par la police.
+`;
+    if (p.wanted && !p.out) t += `- ${p.name} a été démasqué : la police venait l'arrêter.
 `;
     if (p.expelled) t += `- ${p.name} a été exclu de la partie.
 `;

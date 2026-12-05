@@ -127,7 +127,7 @@ body.invite-seul #m1,body.invite-seul #m2,body.invite-seul #btnHost,body.invite-
           <button class="ghost" id="btnJoin">🔗 Rejoindre</button>
         </div>
         <label id="simRow" style="display:block;margin-top:8px"><input type="checkbox" id="simChk"> ⚡ Réponses simultanées (tous répondent en même temps)</label>
-        <div style="margin-top:8px"><button class="ghost" id="btnNetTest">🩺 Tester la connexion en ligne</button> <small class="hint">version : v17.2 (relais MQTT communs)</small></div>
+        <div style="margin-top:8px"><button class="ghost" id="btnNetTest">🩺 Tester la connexion en ligne</button> <small class="hint">version : v17.3 (relais MQTT communs)</small></div>
         <p class="hint" id="netInfo"></p>
         <div id="roomLink" class="hidden"><input id="roomUrl" readonly><button class="ghost" id="btnCopy">📋 Copier le lien</button></div>
       </div>
@@ -468,7 +468,7 @@ function broadcast(b){
 const mySlot=()=>net.role==="guest"?net.slot:0;
 function sendState(st,b,slot,to){
   const P=slot!=null;
-  let lines=P&&!isGhost(st,slot)?st.lines.filter(l=>!l.vis||l.vis.includes(slot)):st.lines.slice(), m;
+  let lines=P&&!voitTout(st,slot)?st.lines.filter(l=>!l.vis||l.vis.includes(slot)):st.lines.slice(), m;
   for(;;){
     m={t:"state",seq:++net.seq,sid:current,busy:!!b,...(to?{to}:{}),st:{split:st.split,pres:st.cinq?presenceFor(st,P?slot:0):null,worldView:st.cinq?worldView(st,P?slot:0):null,place:P&&st.placeBy?st.placeBy[slot]||"":"",players:st.players.map((p,i)=>({name:p.name,aff:p.aff,out:p.out,dead:p.dead,arrested:p.arrested,expelled:p.expelled,ms:p.ms,trial:p.trial,turns:p.turns,h:p.h,m:p.m,mission:!P||i===slot?p.mission:null})),day:st.day,parts:st.parts,final:st.final,ghost:P?{cd:(st.ghostCd||[])[slot]||0,sent:!!(st.ghostMsg||[])[slot]}:null,thr:((st.threads||{})[P?slot:0])||{},cinq:st.cinq,wins:st.wins,duel:st.duel?{kind:st.duel.kind,k:st.duel.k,lv:st.duel.lv,pl:st.duel.pl,open:st.duel.open,ans:Object.fromEntries(Object.keys(st.duel.ans).map(k=>[k,1]))}:null,spk:P&&st.spkBy?st.spkBy[slot]:st.spk,winSis:st.winSis,cur:st.cur,over:st.over,mood:P&&st.moodBy?st.moodBy[slot]:st.mood,lines,sc:{id:st.sc.id,ico:st.sc.ico,name:st.sc.name,diff:st.sc.diff},winner:st.winner,choices:P&&st.choicesBy?st.choicesBy[slot]||[]:st.choices||[],timed:st.timed,qid:st.qid,sim:st.sim,answered:st.answered,passRow:st.passRow||0,mystery:st.mystery,revealed:st.revealed,wrong:st.wrong}};
     if(JSON.stringify(m).length<16000||lines.length<2)break;
@@ -478,7 +478,7 @@ function sendState(st,b,slot,to){
 }
 let seeAll=false;
 function renderLine(l){
-  if(!seeAll&&l.vis&&!l.vis.includes(mySlot())&&!isGhost(state[current],mySlot()))return null;   // scène où je ne suis pas (sauf éliminé : il voit tout)
+  if(!seeAll&&l.vis&&!l.vis.includes(mySlot())&&!voitTout(state[current],mySlot()))return null;   // scène où je ne suis pas (sauf éliminé ou arrêté : il voit tout)
   const m=addMsg(l.cls,l.text);
   if(l.c)m.style.borderLeft="4px solid "+l.c;
   if(l.to){const t=document.createElement("small");t.className="hint";t.style.cssText="display:block;opacity:.75";t.textContent="→ "+l.to;m.prepend(t);}
@@ -1053,7 +1053,7 @@ function newMissions(n,players){
 /* La mission est-elle réussie ? (vérifiée à la fin de la partie ; les points ne comptent qu'à la fin) */
 function misOK(st,p,i){
   const m=p&&p.mission;if(!m)return false;
-  if(m.type==="kill")return(st.dead||[]).some(d=>d.k===m.a&&d.by===i)&&!p.arrested&&!p.expelled&&!p.dead;
+  if(m.type==="kill")return(st.dead||[]).some(d=>d.k===m.a&&d.by===i)&&!p.arrested&&!p.wanted&&!p.expelled&&!p.dead;
   if(m.type==="zero")return(p.h[m.a]||0)<=0&&!isDead(st,m.a)&&!p.expelled;
   if(m.type==="two")return(p.h[m.a]||0)>=m.min&&(p.h[m.b]||0)>=m.min&&!isDead(st,m.a)&&!isDead(st,m.b);
   return!!m.done;
@@ -1065,6 +1065,9 @@ function startAff(M){
   for(let g=0;g<400;g++){const d=target-v.reduce((a,b)=>a+b,0);if(!d)break;const i=Math.floor(Math.random()*n),t=d>0?1:-1;if(v[i]+t>=lo&&v[i]+t<=hi)v[i]+=t;}
   return v;
 }
+// arrêté en scènes séparées : spectateur, il voit tout mais n'agit plus
+const isSpec=(st,i)=>!!(st&&st.split&&st.players[i]&&st.players[i].arrested&&!st.over);
+const voitTout=(st,i)=>isGhost(st,i)||isSpec(st,i);
 const isGhost=(st,i)=>!!(st&&st.split&&st.players[i]&&st.players[i].out&&!st.players[i].expelled&&!st.players[i].arrested&&!st.over);
 function stat(p,k,x,why){   // statistiques pour les médailles
   p.stats=p.stats||{worst:null,sms:0,rum:0};
@@ -2130,6 +2133,7 @@ function updateBar5(st,el){
   });
   $("input").placeholder=(multi&&!st.over?st.players[st.cur].name+", ":"")+"ta réponse… (*entre étoiles* = personne n’entend)";
   if(st.sim)$("input").placeholder="ta réponse… (tout le monde répond en même temps)";
+  if(isSpec(st,me))$("input").placeholder="👁️ Arrêté : tu regardes la suite en spectateur";
   const gh=st.split&&isGhost(st,me);
   if(gh){const ok=ghostReady(st,me);$("input").placeholder=ok?"👻 Glisse une rumeur à une sœur (une tous les 3 tours)…":"👻 Prochaine rumeur possible dans "+((net.role==="guest"?(st.ghost||{}).cd:(st.ghostCd||[])[me])||1)+" tour(s)…";$("input").disabled=!ok;$("btnSend").disabled=!ok;}
   if(net.role==="guest"&&!gh){const ok=(st.sim?!st.answered[net.slot]:st.cur===net.slot)&&!st.over&&!remoteBusy;$("input").disabled=!ok;$("btnSend").disabled=!ok;}
