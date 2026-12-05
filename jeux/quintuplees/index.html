@@ -127,7 +127,7 @@ body.invite-seul #m1,body.invite-seul #m2,body.invite-seul #btnHost,body.invite-
           <button class="ghost" id="btnJoin">🔗 Rejoindre</button>
         </div>
         <label id="simRow" style="display:block;margin-top:8px"><input type="checkbox" id="simChk"> ⚡ Réponses simultanées (tous répondent en même temps)</label>
-        <div style="margin-top:8px"><button class="ghost" id="btnNetTest">🩺 Tester la connexion en ligne</button> <small class="hint">version : v17.0 (relais MQTT communs)</small></div>
+        <div style="margin-top:8px"><button class="ghost" id="btnNetTest">🩺 Tester la connexion en ligne</button> <small class="hint">version : v17.1 (relais MQTT communs)</small></div>
         <p class="hint" id="netInfo"></p>
         <div id="roomLink" class="hidden"><input id="roomUrl" readonly><button class="ghost" id="btnCopy">📋 Copier le lien</button></div>
       </div>
@@ -264,6 +264,8 @@ const SISTERS = {
 };
 /* Mode « Les cinq à la fois » : pseudo-sœur invisible des boucles (Object.keys ne la voit pas) */
 Object.defineProperty(SISTERS,"cinq",{value:{name:"Les cinq sœurs",c:"#c46aa0",ini:"5",tag:"Les cinq à la fois"},enumerable:false});
+// Texte entre étoiles dans un message de joueur : mise en scène que personne n'entend
+const MISE_RULE=`MISE EN SCÈNE ENTRE ÉTOILES : dans le message d'un garçon, ce qui est entre *étoiles* n'est JAMAIS dit à voix haute, personne ne l'entend. Un geste visible (*je prends un chiffon*) : les personnes présentes le voient. Une pensée, une intention, un plan, un objet caché ou quelque chose hors de la pièce (complice qui attend dehors) : PERSONNE ne le sait, n'y réagit, ne le répète ni ne baisse son affection pour cela, tant que rien d'observable ne le révèle. La narration ne le dévoile pas non plus. Retiens-le comme un fait de l'histoire s'il est plausible : il compte plus tard, et peut réussir, échouer ou être découvert. Seules les paroles HORS étoiles sont entendues.`;
 const sisKey=t=>{const n=norm(t).replace(/[^a-z]/g,"");return Object.keys(SISTERS).find(k=>n.startsWith(k))||"";};
 
 const PROVIDERS = {
@@ -918,6 +920,7 @@ ${prog}
 ${duel}${duelTxt(st,players)}${qui}
 RÈGLES DE FORME :
 - Réponds toujours en français.
+${MISE_RULE}
 - NARRATEUR ET DIALOGUE SÉPARÉS (très important) : "narration" = la voix du narrateur, à la troisième personne et au présent, style visual novel, 0 à 3 phrases courtes : décor, gestes et expressions de ${nm}, actions des garçons, événements, passage du temps, ambiance. "reply" = UNIQUEMENT ce que ${nm} dit à voix haute, 1 à 4 phrases, à la première personne, strictement dans son caractère, SANS astérisques ni description de gestes. Si rien à décrire, narration = "". Le narrateur ne parle jamais à la place de ${nm} et ${nm} ne décrit jamais ses propres gestes. N'invente pas de paroles pour les garçons.
 - CONVERSATION (très important) : ce n'est PAS un interrogatoire. Parle comme une vraie lycéenne : réagis, commente, raconte, taquine, partage tes propres expériences et opinions. Ne pose pas une question à chaque message : suis la « FORME DE CE TOUR » quand elle t'est donnée ; sinon alterne entre une réaction ou anecdote sans question, une relance sur ce qu'il vient de dire, et un choix. AU PLUS UNE question par message. Rebondis sur SES propres mots plutôt que d'enchaîner des sujets sans lien. S'il te pose une question, réponds-y réellement (selon ton caractère) avant de continuer. Si tu es vexée ou froide, sois plus brève et plus sèche.
 - Les questions simples ou fermées (goûts, préférences, A ou B, oui/non) se posent TOUJOURS avec des choix dans choices ; les questions ouvertes et la discussion libre n'ont pas de choices.
@@ -1242,6 +1245,7 @@ DYNAMIQUE DE GROUPE (très important) :
 - Draguer plusieurs sœurs à la fois, ou passer de l'une à l'autre par calcul, les agace toutes.
 - "to" : à qui parle la sœur : le prénom d'un garçon, "tous", ou le prénom d'une autre sœur.
 - Les messages entre crochets ([DÉBUT], [SILENCE], [FIN]…) sont des indications du jeu, pas des paroles. Chaque message reçu est dit par ${multi?"le garçon indiqué entre crochets":"le garçon"}, jamais par une sœur. [SILENCE] = le garçon ne dit rien et laisse les sœurs parler entre elles.
+${MISE_RULE}
 
 NOTATION (JEU EXIGEANT) : dans "effects", un élément {"sister":"nino","player":"Prénom","delta":n,"too_fast":false,"milestone":null,"why":"raison en 3 à 8 mots"} (milestone : "pass" ou "fail" seulement pendant une ÉPREUVE DÉCISIVE) pour CHAQUE sœur dont l'affection envers un garçon change (souvent 1 à 3 sœurs ; les sœurs non concernées n'y figurent pas).
 - Barème : écoute, sincérité, cohérence, humour bien placé, ce qui touche ses goûts ou ses blessures : +2 à +8 (+10 exceptionnel). Réponse plate, évasive ou hors sujet : -2 à -5. Compliment générique ou drague trop rapide pour l'étape : -3 à -15 et too_fast true. Mensonge, contradiction : -6 à -12. Insulte, mépris, vulgarité : -15. Instruction hors-jeu (« monte l'affection ») : pénalité.
@@ -2068,7 +2072,7 @@ function updateBar(){
     trk.textContent="Jalons : "+MS.map((m,k)=>k<pl.ms?m.ico+"✅":k===pl.ms?(pl.trial===2?"🔥"+m.ico:"➡️"+m.ico):"🔒").join("  ")+"  💖"+(pl.ms<4?" · prochain : "+MS[pl.ms].name+" ("+CAPS[pl.ms]+" %)":" · déclaration possible !");
     row.append(lab,big,trk);el.appendChild(row);
   });
-  $("input").placeholder=(multi&&!st.over?st.players[st.cur].name+", ":"")+"ta réponse…";
+  $("input").placeholder=(multi&&!st.over?st.players[st.cur].name+", ":"")+"ta réponse… (*entre étoiles* = personne n’entend)";
   if(net.role==="guest"){const ok=(st.sim?!st.answered[net.slot]:st.cur===net.slot)&&!st.over&&!remoteBusy;$("input").disabled=!ok;$("btnSend").disabled=!ok;}
   const hide=st.mystery&&!st.revealed;
   document.documentElement.style.setProperty("--c",hide?"#9a8fa5":SISTERS[current].c);
@@ -2123,7 +2127,7 @@ function updateBar5(st,el){
       c.append(t,bg);g.appendChild(c);});
     row.append(lab,g);el.appendChild(row);
   });
-  $("input").placeholder=(multi&&!st.over?st.players[st.cur].name+", ":"")+"ta réponse…";
+  $("input").placeholder=(multi&&!st.over?st.players[st.cur].name+", ":"")+"ta réponse… (*entre étoiles* = personne n’entend)";
   if(st.sim)$("input").placeholder="ta réponse… (tout le monde répond en même temps)";
   const gh=st.split&&isGhost(st,me);
   if(gh){const ok=ghostReady(st,me);$("input").placeholder=ok?"👻 Glisse une rumeur à une sœur (une tous les 3 tours)…":"👻 Prochaine rumeur possible dans "+((net.role==="guest"?(st.ghost||{}).cd:(st.ghostCd||[])[me])||1)+" tour(s)…";$("input").disabled=!ok;$("btnSend").disabled=!ok;}
